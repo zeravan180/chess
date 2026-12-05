@@ -394,3 +394,6 @@ window.AG_played=function(key){try{if(!window.firebase||!firebase.apps||!firebas
     if(this.parent&&this.parent.key==="xp"&&this.parent.parent&&this.parent.parent.key==null&&v&&typeof v==="object"&&v.g&&pg!=="majlis"){
       const u=firebase.auth().currentUser;if(u&&this.key===u.uid){const g=String(v.g)+"|"+String(v.k||"");if(window.__agLastXp!==g){window.__agLastXp=g;setTimeout(()=>AG_played(pg==="worms"?"mar":pg),0)}}}}catch(e){}
     return orig.apply(this,arguments)}}catch(e){}};hook()})();
+// ---------- inside the AG app (WebView): Google sign-in is done by the phone itself, then the token comes here ----------
+window.AG_nativeIdToken=function(tok){try{firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok)).catch(function(e){window.AG_nativeLoginError(e&&e.code||String(e))})}catch(e){window.AG_nativeLoginError(String(e))}};
+window.AG_nativeLoginError=function(m){try{var el=document.getElementById("loginErr");if(el){el.hidden=false;el.textContent="چوونا ژوور سەرنەکەفت: "+m;return}}catch(e){}try{console.warn("login",m)}catch(e){}};

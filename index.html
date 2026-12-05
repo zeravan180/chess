@@ -1519,6 +1519,7 @@ function boot(){
 }
 function loginError(e){const el=$("loginErr");el.hidden=false;el.textContent="چوونا ژوور سەرنەکەفت: "+(e&&e.code||e)}
 async function signIn(){
+  if(window.AGApp&&window.AGApp.googleSignIn){window.AGApp.googleSignIn();return}
   const p=new firebase.auth.GoogleAuthProvider();
   try{await firebase.auth().signInWithPopup(p)}
   catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")firebase.auth().signInWithRedirect(p);else if(e.code!=="auth/popup-closed-by-user")loginError(e)}

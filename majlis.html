@@ -847,6 +847,7 @@ function avatar(uid,img,fallback){if(fallback)img.src=fallback;
 function avImg(uid,fallback){const i=document.createElement("img");i.alt="";i.dataset.uid=uid;avatar(uid,i,fallback);return i}
 
 async function signIn(){
+  if(window.AGApp&&window.AGApp.googleSignIn){window.AGApp.googleSignIn();return}
   const p=new firebase.auth.GoogleAuthProvider();
   try{await firebase.auth().signInWithPopup(p)}
   catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")firebase.auth().signInWithRedirect(p);else if(e.code!=="auth/popup-closed-by-user")toast("چوونا ژوور سەرنەکەفت: "+(e&&e.code||e))}
