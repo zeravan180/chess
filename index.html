@@ -1610,11 +1610,16 @@ function setPresence(){
   if(setPresence._last===st)return;setPresence._last=st;
   fdb.ref("presence/"+me).set({name:myName(),photo:myPhoto().length<60000?myPhoto():"",badge:myBadge(),state:st,ts:now()}).catch(()=>{});
 }
+// someone is "playing" when they are in a game: chess match or any other game page (not the main page, not the majlis)
+const inGame=p=>!!p.state&&p.state!=="lobby"&&p.state!=="majlis";
+const GAME_LBL={playing:"♟ یاری دکەت",domino:"🁫 دۆمینۆ",majlis:"🎙 مەجلیس",snakes:"🐍 مار و پەیژە",tawla:"🎲 تاولە",dama:"⚫ دامە",ludo:"🎯 لوودۆ",
+  zar:"🎲 زار",kon:"🕳 کون",xo:"❌ XO",dots:"▦ خانە",kustirk:"🤼 کوستیرک",pool:"🎱 بلیاردۆ",quiz:"❓ پرسیار",fruit:"🍉 فێقی",
+  worms:"🐛 AG مار",race:"🏎 پێشبڕکێ",blocks:"🧱 جیهانا بلۆکان",hockey:"🏒 هۆکی",spy:"🕵 سیخوڕ"};
 function renderStats(){
   const cutoff=Date.now()-30*60*1000,list=Object.values(peers);
   $("stGames").textContent=activeGames.filter(g=>(g.updatedAt||g.createdAt||0)>cutoff).length;
   $("stOnline").textContent=list.length;
-  $("stPlaying").textContent=list.filter(p=>p.state==="playing").length;
+  $("stPlaying").textContent=list.filter(inGame).length;
   renderWho();
 }
 let whoMode=null;
@@ -1622,14 +1627,14 @@ function toggleWho(mode){whoMode=whoMode===mode?null:mode;
   $("tileOnline").setAttribute("aria-expanded",whoMode==="all");$("tilePlaying").setAttribute("aria-expanded",whoMode==="play");renderWho()}
 function renderWho(){
   $("whoBox").hidden=!whoMode;if(!whoMode)return;
-  const list=Object.entries(peers).map(([id,p])=>({id,...p})).filter(p=>whoMode==="all"||p.state==="playing")
-    .sort((a,b)=>(a.state==="playing"?0:1)-(b.state==="playing"?0:1)||(a.name||"").localeCompare(b.name||""));
+  const list=Object.entries(peers).map(([id,p])=>({id,...p})).filter(p=>whoMode==="all"||inGame(p))
+    .sort((a,b)=>(inGame(a)?0:1)-(inGame(b)?0:1)||(a.name||"").localeCompare(b.name||""));
   $("whoTitle").textContent=whoMode==="all"?"ئۆنلاین ("+list.length+")":"نوکە یاری دکەن ("+list.length+")";
   const ul=$("whoList");ul.textContent="";
   for(const p of list){const li=document.createElement("li");
     const im=document.createElement("img");im.alt="";if(p.photo)im.src=p.photo;
     const nm=document.createElement("span");nm.className="nm";nm.textContent=(p.name||"یاریکەر")+(p.id===me?" (تو)":"");const bn=badgeNode(p.badge);if(bn)nm.prepend(bn," ");nm.append(lvlChip(p.id));
-    const st=document.createElement("span");st.className="st"+(p.state==="playing"?" play":"");st.textContent=p.state==="playing"?"♟ یاری دکەت":p.state==="domino"?"🁫 دۆمینۆ":p.state==="majlis"?"🎙 مەجلیس":p.state==="snakes"?"🐍 مار و پەیژە":p.state==="tawla"?"🎲 تاولە":p.state==="dama"?"⚫ دامە":p.state==="ludo"?"🎯 لوودۆ":"ل پەیجا سەرەکی";
+    const st=document.createElement("span");st.className="st"+(inGame(p)?" play":"");st.textContent=GAME_LBL[p.state]||"ل پەیجا سەرەکی";
     li.append(im,nm,st);ul.append(li)}
   if(!list.length){const li=document.createElement("li");li.className="muted";li.textContent="کەس نینە.";ul.append(li)}
 }

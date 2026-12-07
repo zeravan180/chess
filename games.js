@@ -378,7 +378,15 @@ function watchSeats(){var t=null;new MutationObserver(function(ms){var go=false;
   addEventListener("resize",function(){setTimeout(re,120)});setInterval(re,1500);seatFrames()}
 AG.seatFrames=seatFrames;
 
-function ready(){fillSwitch();buildCarousel();buildGift();playTimer();dmBadge();fzWatchAll();paintMine();watchSeats()}
+/* ---- online count: most game pages write presence/<uid> themselves (state = the game). These pages did not, so a
+   player inside them was not counted as online; here they get the same presence, removed by the server on disconnect ---- */
+function presenceOther(){var pg=here(),OWN={"worms.html":"worms","race.html":"race","blocks.html":"blocks","hockey.html":"hockey","spy.html":"spy","fruit.html":"fruit"};if(!OWN[pg])return;var tries=0;
+  (function go(){try{if(!window.firebase||!firebase.apps||!firebase.apps.length||!firebase.database){if(++tries<40)setTimeout(go,700);return}
+    firebase.auth().onAuthStateChanged(function(u){if(!u)return;var db=firebase.database(),ref=db.ref("presence/"+u.uid);
+      db.ref(".info/connected").on("value",function(c){if(!c.val())return;
+        ref.onDisconnect().remove().then(function(){return db.ref("profiles/"+u.uid+"/public").once("value")}).then(function(s){var p=s.val()||{},ph=p.photo||u.photoURL||"";
+          return ref.set({name:p.name||u.displayName||"",photo:ph.length<60000?ph:"",badge:p.badge||"",state:OWN[pg],ts:Date.now()})}).catch(function(){})},function(){})})}catch(e){}})()}
+function ready(){fillSwitch();buildCarousel();buildGift();playTimer();dmBadge();presenceOther();fzWatchAll();paintMine();watchSeats()}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready);else ready();
 })();
 
