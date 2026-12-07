@@ -849,12 +849,12 @@ const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseI
 /* the world has no end: it is made 16x16 columns at a time (a chunk), only near the player.
    The same seed always makes the same land. What players change is kept in EDITS (chunk -> {cell: block}). */
 const Y=56,SEA=17,CS=16,LX=96,LZ=96,MIDX=48,MIDZ=48;
-const CH=new Map();let SEED=1,NZ=null,LEG=null,EDITS={};
+const CH=new Map();let NOVIL=null;const VIL_FROM=Date.UTC(2026,11,8);let SEED=1,NZ=null,LEG=null,EDITS={};
 const ckey=(cx,cz)=>cx+','+cz,li=(lx,y,lz)=>(y*CS+lz)*CS+lx;
 function h2(x,z,k){let h=Math.imul(x|0,374761393)^Math.imul(z|0,668265263)^Math.imul((SEED+k)|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
 function vnoise(r){const p=new Float32Array(65536);for(let i=0;i<65536;i++)p[i]=r();const g=(a,b)=>p[((a&255)<<8)|(b&255)];
  return(x,z)=>{const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);return lerp(lerp(g(xi,zi),g(xi+1,zi),u),lerp(g(xi,zi+1),g(xi+1,zi+1),u),v)}}
-function newWorld(seed,legacy,edits){drops=[];for(const c of CH.values())freeMesh(c);CH.clear();SEED=seed|0;NZ=vnoise(rng(SEED));LEG=legacy||null;EDITS=edits||{}}
+function newWorld(seed,legacy,edits,novil){NOVIL=novil||null;drops=[];for(const c of CH.values())freeMesh(c);CH.clear();SEED=seed|0;NZ=vnoise(rng(SEED));LEG=legacy||null;EDITS=edits||{}}
 function chunk(cx,cz){const k=ckey(cx,cz);let c=CH.get(k);if(!c){c={cx,cz,k,d:genChunk(cx,cz),m:null,need:true};CH.set(k,c)}return c}
 function get(x,y,z){if(y<0)return BE;if(y>=Y)return 0;return chunk(x>>4,z>>4).d[li(x&15,y,z&15)]}
 function put(x,y,z,t){if(y>0&&y<Y)chunk(x>>4,z>>4).d[li(x&15,y,z&15)]=t}
@@ -876,6 +876,9 @@ function genChunk(cx,cz){const d=new Uint8Array(CS*CS*Y),x0=cx*CS,z0=cz*CS,n=NZ;
      else{const v=n(x/14+y*.07+1000,z/14+1000);if(v>.84)t=GRAN;else if(v<.1)t=DIOR;else if(v>.74&&v<.755)t=ANDE;if(y<4&&h2(x,z,y+30)<.5)t=DKST}}
     d[li(lx,y,lz)]=t}
    for(let y=h+1;y<=SEA;y++)d[li(lx,y,lz)]=WA}
+  // villages: some 4x4-chunk areas are a village; its chunks get houses, farms, a well and streets instead of trees
+  const VIL=villageAt(cx,cz);
+  if(!VIL){
   // trees and flowers (a tree stays inside its own chunk)
   const trees=[];
   for(let lz=2;lz<CS-2;lz++)for(let lx=2;lx<CS-2;lx++){const x=x0+lx,z=z0+lz,h=H[lz*CS+lx];if(d[li(lx,h,lz)]!==GR)continue;
@@ -893,10 +896,95 @@ function genChunk(cx,cz){const d=new Uint8Array(CS*CS*Y),x0=cx*CS,z0=cz*CS,n=NZ;
   // desert: cactus and dry bushes
   for(let lz=1;lz<CS-1;lz++)for(let lx=1;lx<CS-1;lx++){const x=x0+lx,z=z0+lz,h=H[lz*CS+lx],top=d[li(lx,h,lz)];if((top!==SA&&top!==RSAN)||h<=SEA+1||h+4>=Y||d[li(lx,h+1,lz)])continue;const q=h2(x,z,9);
    if(q<.008){const ch=1+(h2(x,z,10)*3|0);for(let k=1;k<=ch;k++)d[li(lx,h+k,lz)]=CACT}else if(q<.02)d[li(lx,h+1,lz)]=DBSH}
+  }else buildVillage(d,H,cx,cz,VIL);
   // high cold tops: ice ponds
   }
  const e=EDITS[ckey(cx,cz)];if(e)for(const c in e)d[+c]=e[c];
  return d}
+/* ================= villages ================= */
+/* The world is cut into areas of 4x4 chunks. About one area in four is a village (never the one where new worlds start).
+   Every chunk of a village builds its own piece (house, big house, farm, tower, stall or the well square), so a piece
+   never crosses a chunk border. Streets run along the last two rows of each chunk, so they join into a grid.
+   Worlds saved before villages existed keep plain land in every chunk they had already changed (NOVIL), and online
+   rooms made before that day have no villages, so nobody's building is covered or left floating. */
+function villageAt(cx,cz){const gx=Math.floor(cx/4),gz=Math.floor(cz/4);if(gx===0&&gz===0)return null;
+ if(h2(gx,gz,41)>=.22)return null;if(NOVIL===true||(NOVIL&&NOVIL.has(ckey(cx,cz))))return null;
+ const mx=gx*64+32,mz=gz*64+32,n=NZ,desert=n(mx/50+200,mz/50+200)<.32,hy=colH(mx,mz);
+ const kd=n(mx/60+500,mz/60+500),wood=hy>=29?2:kd<.3?1:kd>.72?3:0;
+ const M=desert?{wall:SS,post:SB,floor:SS,roof:SB,roof2:SMST,path:SA,win:GL,ground:SA}
+  :{wall:[PL,BPLK,SPLK,DPLK][wood],post:[LO,BLOG,SLOG,DLOG][wood],floor:[PL,BPLK,SPLK,DPLK][wood],roof:[DPLK,SPLK,DPLK,SPLK][wood],roof2:CO,path:GRAV,win:GL,ground:GR};
+ return{gx,gz,lcx:cx-gx*4,lcz:cz-gz*4,M,desert}}
+function buildVillage(d,H,cx,cz,V){const M=V.M,x0=cx*CS,z0=cz*CS;
+ const set=(lx,y,lz,t)=>{if(lx>=0&&lx<CS&&lz>=0&&lz<CS&&y>0&&y<Y)d[li(lx,y,lz)]=t};
+ const at=(lx,y,lz)=>d[li(lx,y,lz)];
+ const top=(lx,lz)=>H[lz*CS+lx];
+ // ground in this chunk: small flowers/grass only
+ for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const h=top(lx,lz);if(h<=SEA+1||h+1>=Y)continue;const q=h2(x0+lx,z0+lz,3);if(at(lx,h,lz)===GR&&q<.06)set(lx,h+1,lz,q<.045?TG:q<.053?FR:FY)}
+ // streets: last two rows of the chunk (x 14-15 and z 14-15), following the land
+ const street=(lx,lz)=>{const h=top(lx,lz);if(h<=SEA)return;set(lx,h,lz,M.path);set(lx,h+1,lz,0);set(lx,h+2,lz,0)};
+ for(let i=0;i<CS;i++){street(14,i);street(15,i);street(i,14);street(i,15)}
+ // street lamps where streets cross
+ {const h=top(14,14);if(h>SEA&&h+4<Y){set(14,h+1,14,M.post);set(14,h+2,14,M.post);set(14,h+3,14,LAMP)}}
+ // which piece this chunk gets
+ const center=V.lcx===1&&V.lcz===1,r=h2(cx,cz,42);
+ const kind=center?'well':r<.40?'house':r<.58?'big':r<.74?'farm':r<.80?'tower':r<.90?'stall':'none';
+ if(kind==='none')return;
+ // the piece needs land that is not too steep and not under water: x 2..12, z 2..12
+ let lo=99,hi=-1,sum=0,cnt=0;for(let lz=2;lz<=12;lz++)for(let lx=2;lx<=12;lx++){const h=top(lx,lz);lo=Math.min(lo,h);hi=Math.max(hi,h);sum+=h;cnt++}
+ const base=Math.round(sum/cnt);if(base<=SEA+1||hi-lo>6||base+16>=Y)return;
+ // level the ground of x1..x2, z1..z2 at base (fill below with dirt/stone, clear above)
+ const level=(x1,z1,x2,z2,clearTo)=>{for(let lz=z1;lz<=z2;lz++)for(let lx=x1;lx<=x2;lx++){if(lx<0||lz<0||lx>=CS||lz>=CS)continue;
+   for(let y=1;y<base;y++)if(!at(lx,y,lz)||at(lx,y,lz)===WA)set(lx,y,lz,y<base-3?ST:DI);
+   set(lx,base,lz,M.ground===GR&&base>=34?SG:M.ground);for(let y=base+1;y<=Math.min(Y-1,clearTo);y++)set(lx,y,lz,0)}};
+ const pathTo=(lx,lz1)=>{for(let lz=lz1;lz<14;lz++){const h=lz<=12?base:top(lx,lz);set(lx,h,lz,M.path);set(lx,h+1,lz,0);set(lx,h+2,lz,0)}};
+ // a house: walls, corner posts, windows, a door facing the street (+z), a floor, a stepped roof, and things inside
+ const house=(x1,z1,x2,z2,wh,inside)=>{level(x1-1,z1-1,x2+1,z2+1,base+wh+8);
+  for(let lz=z1;lz<=z2;lz++)for(let lx=x1;lx<=x2;lx++)set(lx,base,lz,M.floor);
+  const dx=(x1+x2)>>1,mz=(z1+z2)>>1;
+  for(let y=base+1;y<=base+wh;y++)for(let lz=z1;lz<=z2;lz++)for(let lx=x1;lx<=x2;lx++){
+   const edgeX=lx===x1||lx===x2,edgeZ=lz===z1||lz===z2;if(!edgeX&&!edgeZ)continue;
+   let t=edgeX&&edgeZ?M.post:M.wall;
+   if(!(edgeX&&edgeZ)&&y===base+2&&((edgeZ&&Math.abs(lx-dx)===2)||(edgeX&&lz===mz)))t=M.win;
+   if(lz===z2&&lx===dx&&y<=base+2)t=0;
+   set(lx,y,lz,t)}
+  // roof: layers that get smaller, one block out over the walls
+  for(let k=0;;k++){const a=x1-1+k,b=x2+1-k,c=z1-1+k,e=z2+1-k;if(a>b||c>e)break;
+   for(let lz=c;lz<=e;lz++)for(let lx=a;lx<=b;lx++)set(lx,base+wh+1+k,lz,(lz===c||lz===e||lx===a||lx===b)?M.roof:M.roof2)}
+  set(dx,base+wh,mz,LAMP);
+  inside(dx,mz);
+  set(dx,base,z2+1,M.path);pathTo(dx,z2+1)};
+ if(kind==='house')house(4,5,10,10,4,(dx,mz)=>{set(5,base+1,6,TB);set(6,base+1,6,CHST);set(9,base+1,6,FURN);set(9,base+1,9,HAY)});
+ else if(kind==='big')house(3,4,11,11,5,(dx,mz)=>{set(4,base+1,5,TB);set(5,base+1,5,CHST);set(6,base+1,5,CHST);set(10,base+1,5,FURN);
+   for(let y=base+1;y<=base+3;y++){set(4,y,8,SH);set(4,y,9,SH);set(10,y,8,SH)}set(10,base+1,10,HAY);set(4,base+1,10,PU)});
+ else if(kind==='tower'){level(4,4,10,10,base+14);
+  for(let y=base+1;y<=base+10;y++)for(let lz=5;lz<=9;lz++)for(let lx=5;lx<=9;lx++){const ed=lx===5||lx===9||lz===5||lz===9;if(!ed)continue;
+   let t=(lx===5||lx===9)&&(lz===5||lz===9)?M.post:V.desert?SS:CO;if(y%3===0&&(lx===7||lz===7))t=GL;if(lz===9&&lx===7&&y<=base+2)t=0;set(lx,y,lz,t)}
+  for(let lz=5;lz<=9;lz++)for(let lx=5;lx<=9;lx++){set(lx,base,lz,M.floor);set(lx,base+6,lz,M.floor);set(lx,base+10,lz,M.floor)}
+  for(let y=base+1;y<=base+9;y++)set(6,y,6,SLOG);set(6,base+6,6,0);set(6,base+10,6,0); // a log to climb up through the floors
+  for(let lz=5;lz<=9;lz++)for(let lx=5;lx<=9;lx++)if((lx===5||lx===9||lz===5||lz===9)&&(lx+lz)%2===0)set(lx,base+11,lz,V.desert?SS:CO);
+  set(7,base+11,7,LAMP);set(7,base+5,7,LAMP);pathTo(7,10)}
+ else if(kind==='farm'){level(3,3,11,11,base+4);
+  for(let lz=3;lz<=11;lz++)for(let lx=3;lx<=11;lx++){const ed=lx===3||lx===11||lz===3||lz===11;
+   if(ed){set(lx,base,lz,M.post);continue}
+   if(lx===7){set(lx,base,lz,WA);set(lx,base-1,lz,DI);continue}
+   set(lx,base,lz,DI);const q=h2(x0+lx,z0+lz,43);set(lx,base+1,lz,q<.12?PU:q<.2?MELN:q<.3?HAY:TG)}
+  set(7,base,3,M.post);set(3,base+1,3,M.post);set(3,base+2,3,JACK);set(11,base+1,11,M.post);set(11,base+2,11,LAMP);
+  set(7,base,11,M.path);pathTo(7,12)}
+ else if(kind==='stall'){level(4,6,10,10,base+6);
+  for(const[px,pz]of[[5,7],[9,7],[5,9],[9,9]])for(let y=base+1;y<=base+3;y++)set(px,y,pz,M.post);
+  const cl=[WR,WY,WB,WG,WOR][(h2(cx,cz,44)*5)|0];
+  for(let lz=6;lz<=10;lz++)for(let lx=4;lx<=10;lx++)set(lx,base+4,lz,(lx+lz)%2?cl:WW);
+  for(let lx=6;lx<=8;lx++)set(lx,base+1,8,lx===7?CHST:HAY);set(6,base+2,8,MELN);set(8,base+2,8,PU);set(7,base+3,8,LAMP);pathTo(7,11)}
+ else if(kind==='well'){level(2,2,12,12,base+7);
+  for(let lz=2;lz<=12;lz++)for(let lx=2;lx<=12;lx++)set(lx,base,lz,(lx+lz)%3?M.path:V.desert?SS:CO);
+  for(let lz=6;lz<=9;lz++)for(let lx=6;lx<=9;lx++){const ed=lx===6||lx===9||lz===6||lz===9;
+   if(ed){set(lx,base+1,lz,V.desert?SS:CO);set(lx,base,lz,V.desert?SS:CO)}else{for(let y=base-3;y<=base;y++)set(lx,y,lz,WA);set(lx,base-4,lz,V.desert?SS:CO)}}
+  for(const[px,pz]of[[6,6],[9,6],[6,9],[9,9]])for(let y=base+2;y<=base+3;y++)set(px,y,pz,M.post);
+  for(let lz=6;lz<=9;lz++)for(let lx=6;lx<=9;lx++)set(lx,base+4,lz,M.roof);
+  set(7,base+5,7,M.roof);set(8,base+5,8,M.roof);set(7,base+5,8,M.roof);set(8,base+5,7,M.roof);
+  for(const[px,pz]of[[2,2],[12,2],[2,12],[12,12]]){set(px,base+1,pz,M.post);set(px,base+2,pz,M.post);set(px,base+3,pz,LAMP)}
+  pathTo(7,13)}
+}
 function surfaceY(x,z){x=Math.floor(x);z=Math.floor(z);for(let y=Y-1;y>0;y--){const t=get(x,y,z);if(t===WA)return null;if(solid(t))return y+1}return null}
 
 /* ================= meshing ================= */
@@ -955,7 +1043,7 @@ function takeG(id,n){for(const k of grp(id)){const h=Math.min(n,countItem(k));if
 const gN=()=>atTable?9:4;
 
 function saveWorld(){if(!cur||cur.net)return;
- const ok=LS.set('bw_w_'+cur.id,{v:2,seed:cur.seed,leg:cur.leg||null,ed:EDITS,p:[P.x,P.y,P.z,P.yaw,P.pitch],hp:P.hp,food:P.food,inv,time,spawn,mode:cur.mode});
+ const ok=LS.set('bw_w_'+cur.id,{v:2,seed:cur.seed,leg:cur.leg||null,ed:EDITS,vil:1,nv:cur.nv||[],p:[P.x,P.y,P.z,P.yaw,P.pitch],hp:P.hp,food:P.food,inv,time,spawn,mode:cur.mode});
  cur.date=Date.now();if(thumb)cur.thumb=thumb;saveList();if(!ok)toast('جهێ پاشەکەفتێ تەمام بوو');dirty=false}
 
 /* ================= physics ================= */
@@ -1258,7 +1346,7 @@ async function enterNet(code,d){
  cur={id:'net_'+code,name:(d.keep&&d.name?'🏠 '+d.name:'🌐 '+code),mode:d.mode==='c'?'c':'s',diff:d.diff|0,seed:d.seed|0,net:code};
  mobs=[];brk=null;P.fly=false;P.sneak=false;document.body.classList.remove('fly');$('#dpad [data-d=c]').classList.remove('on');view=0;
  const ed={},e=d.e||{};for(const k in e){const q=k.split('_').map(Number);if(q.length!==3||!q.every(Number.isFinite)||q[1]<1||q[1]>=Y)continue;const ck=ckey(q[0]>>4,q[2]>>4);(ed[ck]||(ed[ck]={}))[li(q[0]&15,q[1],q[2]&15)]=e[k]|0}
- newWorld(cur.seed,null,ed);setProg(20);await wait(0);
+ newWorld(cur.seed,null,ed,(d.createdAt||0)<VIL_FROM?true:null);setProg(20);await wait(0);
  setProg(35);await wait(0);
  spawn=placeSpawn();[P.x,P.y,P.z]=spawn;P.yaw=Math.random()*6.28;P.pitch=-.15;P.hp=20;P.food=20;inv=new Array(36).fill(null);
  time=(.08+(now()-(d.createdAt||now()))/480000)%1;
@@ -1496,8 +1584,8 @@ async function enterWorld(w,fresh){if(!w)return;try{window.AG_played&&AG_played(
  state='load';$('#tip').textContent=TIPS[Math.random()*TIPS.length|0];setProg(0);showScreen('sLoad');await wait(40);
  const data=fresh?null:LS.get('bw_w_'+w.id,null);
  cur=w;mobs=[];brk=null;P.fly=false;P.sneak=false;document.body.classList.remove('fly');$('#dpad [data-d=c]').classList.remove('on');view=0;
- if(data&&(data.rle||data.v===2)){if(data.rle){w.leg=data.rle;data.leg=data.rle}newWorld(w.seed,data.leg?unrle(data.leg):null,data.ed||{});cur.leg=data.leg||null;setProg(30);await wait(0);[P.x,P.y,P.z,P.yaw,P.pitch]=data.p;P.hp=data.hp??20;P.food=data.food??20;inv=data.inv||new Array(36).fill(null);time=data.time??.08;spawn=data.spawn||placeSpawn()}
- else{newWorld(w.seed,null,{});cur.leg=null;setProg(35);await wait(0);spawn=placeSpawn();[P.x,P.y,P.z]=spawn;P.yaw=0;P.pitch=-.15;P.hp=20;P.food=20;time=.08;inv=new Array(36).fill(null);
+ if(data&&(data.rle||data.v===2)){if(data.rle){w.leg=data.rle;data.leg=data.rle}cur.nv=data.vil?(data.nv||[]):Object.keys(data.ed||{});newWorld(w.seed,data.leg?unrle(data.leg):null,data.ed||{},new Set(cur.nv));cur.leg=data.leg||null;setProg(30);await wait(0);[P.x,P.y,P.z,P.yaw,P.pitch]=data.p;if(collide(P.x,P.y,P.z,.3,1.7)){const sy=surfaceY(P.x,P.z);if(sy!=null)P.y=sy}P.hp=data.hp??20;P.food=data.food??20;inv=data.inv||new Array(36).fill(null);time=data.time??.08;spawn=data.spawn||placeSpawn()}
+ else{cur.nv=[];newWorld(w.seed,null,{});cur.leg=null;setProg(35);await wait(0);spawn=placeSpawn();[P.x,P.y,P.z]=spawn;P.yaw=0;P.pitch=-.15;P.hp=20;P.food=20;time=.08;inv=new Array(36).fill(null);
   if(w.mode==='c')[GR,ST,PL,LO,GL,BR,SB,TB,WR].forEach((id,i)=>inv[i]={id,n:64})}
  P.vy=0;P.air=P.y;P.kx=P.kz=0;sel=0;
  await buildWorldMesh(35,100);
