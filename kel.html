@@ -36,6 +36,13 @@ canvas { display: block; touch-action: none; }
   opacity: .85; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.6); transition: opacity .4s; }
 #quit { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 12px; width: 44px; height: 44px; border-radius: 50%; padding: 0; margin: 0;
   font-size: 18px; background: rgba(0,0,0,.4); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.3); z-index: 5; }
+#snd { position: fixed; bottom: max(64px, calc(env(safe-area-inset-bottom) + 50px)); left: 12px; width: 44px; height: 44px; border-radius: 50%; padding: 0; margin: 0;
+  font-size: 18px; background: rgba(0,0,0,.4); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.3); z-index: 25; }
+#lobby #snd { position: static; }
+.stoneRow { display: flex; align-items: center; gap: 12px; }
+.stoneRow canvas { flex: none; }
+.stoneRow b { display: block; font-size: 16px; }
+.stoneRow small { display: block; opacity: .85; line-height: 1.6; }
 #clock { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); right: 14px; font: 800 16px/1 system-ui; background: rgba(0,0,0,.45);
   padding: 8px 12px; border-radius: 14px; pointer-events: none; direction: ltr; }
 .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -82,6 +89,7 @@ details.rules summary { cursor: pointer; font-weight: 800; }
 </head>
 <body>
 <script src="games.js"></script>
+<script>if(!window.KELSK)document.write('<script src="kelskins.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -93,6 +101,7 @@ details.rules summary { cursor: pointer; font-weight: 800; }
 <div id="toast"></div>
 <div id="hint">تبلا خۆ بۆ خوار بکێشە و بەردە</div>
 <button id="quit" type="button" hidden aria-label="دەرکەفتن">✕</button>
+<button id="snd" type="button" aria-label="دەنگ">🔊</button>
 <div id="clock" hidden></div>
 
 <main id="lobby">
@@ -102,6 +111,12 @@ details.rules summary { cursor: pointer; font-weight: 800; }
   <p class="sub">یاریا کەڤنا کوردی</p>
 
   <section class="card" id="online"></section>
+
+  <section class="card">
+    <h3>🪨 بەرێ تە</h3>
+    <div class="stoneRow"><span id="myStoneCv"></span><div><b id="myStoneName"></b><small id="myStoneDesc"></small></div></div>
+    <button id="stoneShop" type="button" class="alt">🛒 بتلێن شیشەیی و بەرێن بهێز ل دکانێ</button>
+  </section>
 
   <section class="card">
     <h3>🤖 دژی ڕۆبۆتی</h3>
@@ -341,9 +356,75 @@ for (const t of ['A', 'B']) {
   m.rotation.x = -Math.PI / 2; m.position.copy(P(ORIG[t].x, ORIG[t].y, 0.4)); scene.add(m); markers[t] = m;
 }
 
-// ---- the throwing stone (bêlan) ----
-const stoneMesh = new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(7, 0), 1.5), stoneMat(0xe9e1cf));
-stoneMesh.castShadow = true; scene.add(stoneMesh);
+// ---- the throwing stone (bêlan): every stone from the shop has its own look (kelskins.js) ----
+const SKN = k => (window.KELSK && KELSK.stones[k]) ? k : 'ks_plain';
+const stoneOf = k => (window.KELSK && KELSK.get(k)) || { look: { kind: 'rock', c: '#e9e1cf' }, snd: 'stone', phys: { r: 16, keep: .4, air: 60 } };
+function flagTex() {
+  return canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#e3262b'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#fff'; g.fillRect(0, h / 3, w, h / 3);
+    g.fillStyle = '#2a9d3f'; g.fillRect(0, h * 2 / 3, w, h / 3); g.fillStyle = '#f6c700'; g.beginPath();
+    for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI * 2, r = i % 2 ? 6 : 10; g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); } g.fill(); });
+}
+function buildStone(k) {
+  const L = stoneOf(k).look, col = new THREE.Color(L.c);
+  let m;
+  if (L.kind === 'marble') {
+    m = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(7, 28, 18), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: .45, roughness: .04, metalness: .15, depthWrite: false }));
+    let core;
+    if (L.s === 'krd') core = new THREE.Mesh(new THREE.SphereGeometry(4.6, 20, 14), new THREE.MeshStandardMaterial({ map: flagTex(), roughness: .3 }));
+    else if (L.s === 'rainbow') { core = new THREE.Group(); [0xff3b3b, 0xffd23b, 0x3bff7a, 0x3bb8ff, 0xb43bff].forEach((c, i) => {
+        const t = new THREE.Mesh(new THREE.TorusGeometry(3.2 + i * .45, .5, 8, 28), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .25 }));
+        t.rotation.set(i * .7, i * 1.1, 0); core.add(t); }); }
+    else { core = new THREE.Mesh(new THREE.TorusGeometry(3.4, 1.3, 10, 30), new THREE.MeshStandardMaterial({ color: new THREE.Color(L.s), emissive: new THREE.Color(L.s), emissiveIntensity: .2, roughness: .3 }));
+      core.rotation.x = 1.1; core.scale.set(1, 1, 1.6); }
+    m.add(core, glass);
+  } else if (L.kind === 'gold' || L.kind === 'iron') {
+    m = new THREE.Mesh(new THREE.IcosahedronGeometry(7.5, 2), new THREE.MeshStandardMaterial({ color: col, metalness: L.kind === 'gold' ? .9 : .75, roughness: L.kind === 'gold' ? .22 : .45 }));
+  } else if (L.kind === 'crystal') {
+    m = new THREE.Mesh(new THREE.OctahedronGeometry(8.5, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .35, transparent: true, opacity: .85, roughness: .1, flatShading: true }));
+    m.scale.set(1, 1.25, 1);
+  } else if (L.kind === 'basalt') {
+    m = new THREE.Mesh(jitterGeo(new THREE.DodecahedronGeometry(8.5, 0), 1.8), stoneMat(col));
+  } else if (L.kind === 'pebble') {
+    m = new THREE.Mesh(new THREE.SphereGeometry(7, 12, 9), new THREE.MeshStandardMaterial({ color: col, roughness: .6 })); m.scale.set(1.2, .75, 1);
+  } else if (L.kind === 'aim') {
+    m = new THREE.Group();
+    m.add(new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(7, 0), 1.2), stoneMat(0xe9e1cf)));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(7.3, .9, 8, 28), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .4 }));
+    ring.rotation.x = Math.PI / 2; m.add(ring);
+  } else m = new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(7, 0), 1.5), stoneMat(col));
+  m.traverse ? m.traverse(o => { o.castShadow = true; }) : (m.castShadow = true);
+  return m;
+}
+const STONE_MESH = {};
+let stoneMesh = null, stoneKey = null;
+function useStone(k) {
+  k = SKN(k); if (stoneKey === k && stoneMesh) return;
+  if (stoneMesh) scene.remove(stoneMesh);
+  stoneMesh = STONE_MESH[k] || (STONE_MESH[k] = buildStone(k)); stoneKey = k; scene.add(stoneMesh);
+}
+useStone('ks_plain');
+
+// ---- aim helper (only the aiming stone 🎯): dots along the path and rings where it lands and where it stops ----
+const aimG = new THREE.Group(); aimG.visible = false; scene.add(aimG);
+const aimDots = [];
+{ const dm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85 });
+  for (let i = 0; i < 16; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), dm); aimG.add(d); aimDots.push(d); } }
+const aimLand = new THREE.Mesh(new THREE.RingGeometry(10, 13.5, 32), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .95, side: THREE.DoubleSide }));
+aimLand.rotation.x = -Math.PI / 2; aimG.add(aimLand);
+const aimStop = new THREE.Mesh(new THREE.RingGeometry(6, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: .8, side: THREE.DoubleSide }));
+aimStop.rotation.x = -Math.PI / 2; aimG.add(aimStop);
+function rollDist(range) { let v = range * 0.55, d = 0; const f = Math.pow(0.015, STEP); while (v >= 8) { d += v * STEP; v *= f; } return d; }
+function updateAim() {
+  const show = !!aiming && myTurn() && !!stoneOf(skOf(turn)).phys.aim;
+  const a = show ? aimFrom(aiming) : null;
+  aimG.visible = !!a; if (!a) return;
+  const d = dirOf(a.ang, turn), o = ORIG[turn], range = rangeOf(a.power), peak = 50 + a.power * 90;
+  aimDots.forEach((m, i) => { const t = (i + 1) / (aimDots.length + 1); m.position.copy(P(o.x + d.x * range * t, o.y + d.y * range * t, peak * 4 * t * (1 - t) + 6)); });
+  aimLand.position.copy(P(o.x + d.x * range, o.y + d.y * range, 0.6));
+  const r2 = range + rollDist(range);
+  aimStop.position.copy(P(o.x + d.x * r2, o.y + d.y * r2, 0.6));
+}
 
 // ---- dust particles ----
 const dustGeo = new THREE.DodecahedronGeometry(2.5, 0), parts = [];
@@ -356,6 +437,41 @@ function dust(pos, n) {
   }
 }
 
+// ================= sounds =================
+// all made here with WebAudio: a whoosh when the stone is thrown, a soft thud on the grass, a sharp knock on a kêl
+// (a clink for glass, a clang for metal), a thump when a kêl falls, and short tunes for my turn and the end.
+let AC = null, NOISE = null, MUTED = false;
+try { MUTED = localStorage.getItem('kel.snd') === '0'; } catch (e) {}
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return AC;
+}
+function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+function noise(t, dur, type, f0, f1, q, peak, a = .01) {
+  const s = AC.createBufferSource(); s.buffer = NOISE; const f = AC.createBiquadFilter(); f.type = type; f.Q.value = q || 1;
+  f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = AC.createGain(); env(g, t, a, peak, dur); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t, Math.random() * .5); s.stop(t + a + dur + .05);
+}
+function tone(t, freq, dur, type, peak, f1, a = .004) {
+  const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = AC.createGain(); env(g, t, a, peak, dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + a + dur + .05);
+}
+function sfx(kind, v = 1) {
+  if (MUTED || !ac()) return; const t = AC.currentTime + .005; v = Math.max(.15, Math.min(1, v));
+  if (kind === 'whoosh') { noise(t, .38 + v * .2, 'bandpass', 350, 2600 * v + 700, 2.2, .35 * v + .08, .06); }
+  else if (kind === 'grass') { noise(t, .16, 'lowpass', 700, 180, .7, .45 * v); tone(t, 95, .14, 'sine', .35 * v, 50); }
+  else if (kind === 'stone') { noise(t, .05, 'highpass', 2200, 0, .8, .6); tone(t, 620 + Math.random() * 120, .13, 'triangle', .45, 330); tone(t, 180, .09, 'sine', .4, 90); }
+  else if (kind === 'glass') { noise(t, .03, 'highpass', 4000, 0, .8, .35); tone(t, 1900 + Math.random() * 200, .45, 'sine', .3); tone(t, 2850 + Math.random() * 200, .32, 'sine', .18); tone(t, 240, .07, 'sine', .3, 120); }
+  else if (kind === 'metal') { noise(t, .04, 'highpass', 3000, 0, .8, .45); tone(t, 860, .55, 'triangle', .3, 820); tone(t, 1390, .4, 'sine', .16); tone(t, 150, .12, 'sine', .45, 70); }
+  else if (kind === 'fall') { noise(t, .22, 'lowpass', 420, 90, .6, .55); tone(t, 70, .2, 'sine', .5, 40); }
+  else if (kind === 'turn') { tone(t, 660, .12, 'sine', .22); tone(t + .12, 880, .16, 'sine', .22); }
+  else if (kind === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .13, f, .25, 'triangle', .28)); }
+  else if (kind === 'lose') { [392, 330, 262].forEach((f, i) => tone(t + i * .16, f, .3, 'triangle', .22)); }
+}
+function drawSnd() { const b = $('snd'); if (b) b.textContent = MUTED ? '🔇' : '🔊'; }
+
 // ================= game state =================
 // mode: 'cpu' (robot), 'pvp' (two on one phone), 'net' (online). In 'net' I am team NET.team (A = the room's maker).
 let mode = 'cpu', turn = 'A', kels = null, stone = null, aiming = null, phase = 'menu';
@@ -365,6 +481,8 @@ const NAMES = { A: 'تیما سۆر', B: 'تیما شین' };
 const teamName = t => NAMES[t];
 const allDown = t => kels[t].every(k => !k.alive);
 const knocked = t => kels[other(t)].filter(k => !k.alive).length;
+// which stone each team throws: mine (from the shop), the robot's plain one, or online the one in the player's seat
+const skOf = t => mode === 'cpu' ? (t === 'A' ? MYSK : 'ks_plain') : mode === 'net' ? SKN(((NET.d && NET.d.seats && NET.d.seats[t === 'A' ? 0 : 1]) || {}).sk) : MYSK;
 const myTurn = () => phase === 'aim' && (mode === 'pvp' || (mode === 'cpu' && turn === 'A') || (mode === 'net' && turn === NET.team));
 
 function makeKels(y, step, team, R) {
@@ -440,6 +558,7 @@ function turnStart() {
 const cv = renderer.domElement;
 function ptr(e) { const s = 400 / cv.clientWidth; return { x: e.clientX * s, y: e.clientY * s }; }
 cv.addEventListener('pointerdown', e => {
+  ac();
   if (!myTurn()) return;
   const p = ptr(e); aiming = { sx: p.x, sy: p.y, cx: p.x, cy: p.y };
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
@@ -466,15 +585,19 @@ const dirOf = (ang, t) => ({ x: Math.sin(ang), y: Math.cos(ang) * FWD[t] });
 function throwStone(ang, power) {
   ang += (rand() - .5) * 0.05;
   const range = rangeOf(power) * (1 + (rand() - .5) * 0.06);
-  if (mode === 'net') netThrow(ang, range, power);
-  launch(ang, range, power);
+  const sk = skOf(turn);
+  if (mode === 'net') netThrow(ang, range, power, sk);
+  launch(ang, range, power, sk);
 }
-function launch(ang, range, power) {
-  clearInterval(clockT); $('clock').hidden = true;
+function launch(ang, range, power, sk) {
+  clearInterval(clockT); $('clock').hidden = true; aimG.visible = false;
+  sk = SKN(sk); useStone(sk);
+  const S = stoneOf(sk), ph = S.phys || {};
   const d = dirOf(ang, turn), o = ORIG[turn];
   stone = { ox: o.x, oy: o.y, x: o.x, y: o.y, h: 0, d, range, t: 0,
-    dur: 0.6 + power * 0.6, peak: 50 + power * 90, ph: 'air', v: 0, hits: 0, hit: [] };
-  acc = 0; phase = 'fly';
+    dur: 0.6 + power * 0.6, peak: 50 + power * 90, ph: 'air', v: 0, hits: 0, hit: [],
+    R: +ph.r || HIT_R, keep: ph.keep != null ? +ph.keep : .4, air: +ph.air || 60, snd: S.snd || 'stone' };
+  acc = 0; phase = 'fly'; sfx('whoosh', .35 + power * .65);
 }
 
 function cpuThrow() {
@@ -495,7 +618,7 @@ function stepStone(dt) {
   const s = stone;
   if (s.ph === 'air') {
     s.t += dt / s.dur;
-    if (s.t >= 1) { s.t = 1; s.ph = 'roll'; s.v = s.range * 0.55; s.h = 0; dust(P(s.x, s.y, 2), 5); }
+    if (s.t >= 1) { s.t = 1; s.ph = 'roll'; s.v = s.range * 0.55; s.h = 0; dust(P(s.x, s.y, 2), 5); sfx('grass', s.range / 600); }
     const dist = s.range * s.t;
     s.x = s.ox + s.d.x * dist; s.y = s.oy + s.d.y * dist;
     s.h = s.peak * 4 * s.t * (1 - s.t);
@@ -510,10 +633,10 @@ function stepStone(dt) {
   if (s.h < KEL_H) {
     const ks = kels[other(turn)];
     for (let i = 0; i < 3; i++) { const k = ks[i];
-      if (k.alive && Math.hypot(s.x - k.x, s.y - k.y) < HIT_R) {
+      if (k.alive && Math.hypot(s.x - k.x, s.y - k.y) < s.R) {
         knock(k, s.d.x, s.d.y); s.hit.push(i);
-        s.hits++; shake = 0.45; dust(P(k.x, k.y, 12), 16); vib(40);
-        if (s.ph === 'air') { s.ph = 'roll'; s.v = 60; s.h = 0; } else s.v *= 0.4;
+        s.hits++; shake = 0.45; dust(P(k.x, k.y, 12), 16); vib(40); sfx(s.snd);
+        if (s.ph === 'air') { s.ph = 'roll'; s.v = s.air; s.h = 0; } else s.v *= s.keep;
         hud();
       }
     }
@@ -523,7 +646,8 @@ function stepStone(dt) {
 function update(dt) {
   if (kels) for (const t of ['A', 'B']) for (const k of kels[t]) {
     if (!k.alive && k.fallT < 1) {
-      k.fallT = Math.min(1, k.fallT + dt * 3.2);
+      const was = k.fallT; k.fallT = Math.min(1, k.fallT + dt * 3.2);
+      if (was < .85 && k.fallT >= .85) sfx('fall', .8);
       const e = 1 - Math.pow(1 - k.fallT, 3);
       k.obj.quaternion.setFromAxisAngle(k.axis, e * Math.PI / 2 * 0.94).multiply(k.baseQ);
       k.obj.position.y = e * 6;
@@ -538,6 +662,8 @@ function update(dt) {
     if (u.life <= 0) { scene.remove(m); m.material.dispose(); parts.splice(i, 1); }
   }
   if (!stone) {
+    if (phase !== 'menu' && kels) useStone(skOf(turn));
+    updateAim();
     const o = ORIG[turn];
     stoneMesh.position.copy(P(o.x + 14, o.y, 7 + Math.sin(performance.now() / 300) * 1.2));
     return;
@@ -576,6 +702,7 @@ function afterThrow() {
 function win(t, why) {
   phase = 'over'; hud(); clearInterval(clockT); $('clock').hidden = true;
   const mine = mode === 'cpu' ? t === 'A' : mode === 'net' ? t === NET.team : true;
+  setTimeout(() => sfx(mine ? 'win' : 'lose'), why ? 100 : 700);
   setTimeout(() => {
     if (phase !== 'over') return;
     $('winText').textContent = (why ? why + '\n' : '') + (mode === 'pvp' ? teamName(t) + ' سەرکەفت! 🎉' : mine ? 'تە سەرکەفت! 🎉' : teamName(t) + ' سەرکەفت');
@@ -635,6 +762,8 @@ function toMenu() {
   $('hint').style.opacity = 0;
 }
 $('cpuBtn').onclick = () => start('cpu');
+$('stoneShop').onclick = () => { location.href = './#pack_kelstone'; };
+$('snd').onclick = () => { MUTED = !MUTED; try { localStorage.setItem('kel.snd', MUTED ? '0' : '1'); } catch (e) {} drawSnd(); if (!MUTED) sfx('turn'); };
 $('pvpBtn').onclick = () => start('pvp');
 $('againBtn').onclick = () => { if (mode === 'net') netRematch(); else start(mode); };
 $('menuBtn').onclick = () => { if (mode === 'net') netLeave(); toMenu(); };
@@ -650,6 +779,21 @@ function confirmQuit() { if (Date.now() - quitArm < 2500) return true; quitArm =
 const firebaseConfig = { apiKey: "AIzaSyAy7OuYhyVPF2ek7EUY3Uh8e4NfEO08jZs", authDomain: "chess-zeravan.firebaseapp.com",
   databaseURL: "https://chess-zeravan-default-rtdb.europe-west1.firebasedatabase.app", projectId: "chess-zeravan", appId: "1:269435267387:web:b9a20392e4d3d0f6826f1e" };
 let fdb = null, user = null, me = null, prof = {}, OFF = 0;
+let MYSK = 'ks_plain', PICK = null, OWN = {};
+try { MYSK = SKN(localStorage.getItem('kel.stone') || 'ks_plain'); } catch (e) {}
+function setMyStone() {
+  const k = PICK && (PICK === 'ks_plain' || OWN[PICK]) ? SKN(PICK) : 'ks_plain';
+  MYSK = k; try { localStorage.setItem('kel.stone', k); } catch (e) {}
+  drawMyStone();
+  // already sitting in an online room: the other player should see my new stone too
+  if (NET.ref && NET.d && mySeat(NET.d) >= 0 && (NET.d.seats[mySeat(NET.d)] || {}).sk !== k) NET.ref.child('seats/' + mySeat(NET.d) + '/sk').set(k).catch(() => {});
+}
+function drawMyStone() {
+  const box = $('myStoneCv'); if (!box) return; box.textContent = '';
+  if (window.KELSK && KELSK.cvs) box.append(KELSK.cvs(80, 70, x => KELSK.draw(x, MYSK, 40, 33, 24)));
+  const it = stoneOf(MYSK); $('myStoneName').textContent = (it.name && it.name[0]) || '';
+  $('myStoneDesc').textContent = (window.KELSK && KELSK.desc[MYSK] && KELSK.desc[MYSK][0]) || 'بتلێن شیشەیی، بەرێن بهێز 💪 و بەرێ نیشانکەر 🎯 ل دکانێ هەنە.';
+}
 const now = () => Date.now() + OFF;
 const myName = () => prof.name || (user && user.displayName) || 'تو';
 const myPhoto = () => { const p = prof.photo || (user && user.photoURL) || ''; return p.length < 60000 ? p : ''; };
@@ -662,6 +806,8 @@ function fbBoot() {
     firebase.auth().onAuthStateChanged(u => {
       user = u; me = u ? u.uid : null; drawOnline(); if (!u) return;
       fdb.ref('profiles/' + me + '/public').on('value', s => { prof = s.val() || {}; drawOnline(); }, () => {});
+      fdb.ref('profiles/' + me + '/private/kelstone').on('value', s => { PICK = s.val(); setMyStone(); }, () => {});
+      fdb.ref('owned/' + me).on('value', s => { OWN = s.val() || {}; setMyStone(); }, () => {});
       const c = new URLSearchParams(location.search).get('c');           // a code from another game's box or a shared link
       if (c && !NET.code) netJoin(c.toUpperCase());
     });
@@ -676,7 +822,7 @@ function fbBoot() {
 // Seat 0 (the maker) is the red team A and starts; seat 1 is the blue team B.
 const NET = { code: null, ref: null, d: null, team: 'A', n: 0, seen: 0, waitSt: false, round: 0, fresh: null, busy: false };
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
-const seatMe = () => ({ uid: me, name: myName().slice(0, 30), photo: myPhoto() });
+const seatMe = () => ({ uid: me, name: myName().slice(0, 30), photo: myPhoto(), sk: MYSK });
 const mySeat = d => { const s = (d && d.seats) || {}; return s[0] && s[0].uid === me ? 0 : s[1] && s[1].uid === me ? 1 : -1; };
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
@@ -817,12 +963,12 @@ function netSync(d, prev) {
 function netPending() {
   const th = NET.d && NET.d.th;
   if (th && th.r === NET.round && th.n > NET.seen && th.by !== me && turn !== NET.team && phase === 'aim') {
-    NET.seen = th.n; NET.n = th.n; $('hint').style.opacity = 0; launch(+th.ang, +th.range, +th.power);
+    NET.seen = th.n; NET.n = th.n; $('hint').style.opacity = 0; launch(+th.ang, +th.range, +th.power, th.sk);
   }
 }
-function netThrow(ang, range, power) {
+function netThrow(ang, range, power, sk) {
   NET.n++; NET.seen = NET.n;
-  if (NET.ref) NET.ref.update({ th: { n: NET.n, r: NET.round, by: me, ang, range, power }, updatedAt: now() }).catch(() => {});
+  if (NET.ref) NET.ref.update({ th: { n: NET.n, r: NET.round, by: me, ang, range, power, sk }, updatedAt: now() }).catch(() => {});
 }
 // after my throw: write how things stand now
 function netState(winner) {
@@ -849,6 +995,7 @@ function netApplyState(d) {
   if (st.win) { turn = st.win; win(st.win, st.A === 'x' ? (st.win === NET.team ? 'یاریکەرێ دی یاری نەکر' : 'تە یاری نەکر') : ''); return; }
   const changed = st.turn !== turn;
   turn = st.turn; throwsLeft = st.tl || 1; phase = 'aim'; hud(); turnStart();
+  if (changed && turn === NET.team) sfx('turn');
   if (changed) toast(turn === NET.team ? 'نۆرەیا تە یە' + (throwsLeft > 1 ? ' — ' + throwsLeft + ' بەر 🔥' : '') : 'نۆرەیا ' + teamName(turn));
   else if (turn !== NET.team) toast('پێکا! ' + teamName(turn) + ' دیسان دهاڤێژیت');
   netPending();
@@ -874,7 +1021,7 @@ function netLeave() {
 }
 
 freshKels(); hud();
-$('hint').style.opacity = 0;
+$('hint').style.opacity = 0; drawSnd(); drawMyStone();
 fbBoot(); drawOnline();
 requestAnimationFrame(loop);
 </script>
