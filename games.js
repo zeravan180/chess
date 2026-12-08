@@ -40,6 +40,8 @@ var GAMES=[
    icon:"<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"24\" r=\"9\" fill=\"#ef3b2c\"/><circle cx=\"27\" cy=\"22\" r=\"6\" fill=\"#9b3fd6\"/><circle cx=\"31\" cy=\"30\" r=\"6\" fill=\"#9b3fd6\"/><circle cx=\"23\" cy=\"31\" r=\"6\" fill=\"#9b3fd6\"/><path d=\"M14 15c0-4 2-7 5-8\" stroke=\"currentColor\" stroke-width=\"2.4\" fill=\"none\"/><path d=\"M17 10c4-3 8-2 9 0-4 2-7 2-9 0z\" fill=\"#46b04a\"/></svg>"},
   {id:"hockey", page:"hockey.html", skins:"hockeyskins.js", name:["هۆکیا مێزێ", "هۆکی مێز", "هوكي الهواء", "Air Hockey"],
    icon:"<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect x=\"8\" y=\"3\" width=\"24\" height=\"34\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\"/><path d=\"M8 20h24\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"23\" cy=\"14\" r=\"3.5\" fill=\"currentColor\"/><circle cx=\"17\" cy=\"28\" r=\"5.5\" fill=\"currentColor\"/></svg>"},
+  {id:"kel", page:"kel.html", name:["کێل و بێلانێ", "کێل و بێلانێ", "كيل وبيلانة", "Kel & Belane"],
+   icon:"<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M10 35l2-22c0-2 1.5-3 3-3s3 1 3 3l2 22z\" fill=\"currentColor\"/><path d=\"M20 35l2-16c0-1.5 1.2-2.5 2.6-2.5s2.6 1 2.6 2.5l2 16z\" fill=\"currentColor\" opacity=\".75\"/><circle cx=\"31\" cy=\"9\" r=\"4.5\" fill=\"currentColor\"/><path d=\"M6 35h28\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg>"},
   {id:"race", page:"race.html", skins:"raceskins.js", name:["بەزینا ترومبێلان", "پێشبڕکێی ئۆتۆمبێل", "سباق السيارات", "Car Racing"],
    icon:"<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M6 25l3-8c1-2 2-3 4-3h14c2 0 3 1 4 3l3 8v5H6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M11 17h18\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"30\" r=\"3.5\" fill=\"currentColor\"/><circle cx=\"28\" cy=\"30\" r=\"3.5\" fill=\"currentColor\"/></svg>"},
   {id:"blocks", page:"blocks.html", name:["جیهانا بلۆکان", "جیهانی بلۆکەکان", "عالم المكعبات", "Block World"],
@@ -126,7 +128,7 @@ function fzWatchAll(){var tries=0;(function go(){try{if(!window.firebase||!fireb
     firebase.database().ref("frozen/"+u.uid).on("value",function(s){fzShow(s.exists())},function(){})})}catch(e){}})()}
 
 /* ---- the game picker on every lobby: big cards under the title that you swipe one by one (the old icon row is hidden) ---- */
-var THEME={blocks:["#3c8527","#1d4d13","🧱"],chess:["#7c3aed","#2e1065","♟️"],domino:["#16a34a","#064e3b","🁣"],snakes:["#f97316","#7c2d12","🐍"],tawla:["#b45309","#451a03","🎲"],
+var THEME={kel:["#6b8f3a","#2f4a17","🪨"],blocks:["#3c8527","#1d4d13","🧱"],chess:["#7c3aed","#2e1065","♟️"],domino:["#16a34a","#064e3b","🁣"],snakes:["#f97316","#7c2d12","🐍"],tawla:["#b45309","#451a03","🎲"],
   dama:["#2563eb","#172554","⚫"],ludo:["#db2777","#500724","🎯"],zar:["#0d9488","#042f2e","🃏"],kon:["#dc2626","#450a0a","♠️"],
   worms:["#0ea5e9","#082f49","🪱"],xo:["#4f46e5","#1e1b4b","❌"],dots:["#d97706","#451a03","▦"],kustirk:["#be185d","#4a0420","💍"],pool:["#0f766e","#042f2e","🎱"],quiz:["#7c3aed","#2e1065","🧠"],spy:["#dc2626","#1e1b4b","🕵️"],fruit:["#16a34a","#0f3d2e","🍎"],hockey:["#7b5cff","#070b24","🏒"],race:["#ef4444","#1a0a0e","🏎️"]};
 AG.theme=THEME;
@@ -380,7 +382,7 @@ AG.seatFrames=seatFrames;
 
 /* ---- online count: most game pages write presence/<uid> themselves (state = the game). These pages did not, so a
    player inside them was not counted as online; here they get the same presence, removed by the server on disconnect ---- */
-function presenceOther(){var pg=here(),OWN={"worms.html":"worms","race.html":"race","blocks.html":"blocks","hockey.html":"hockey","spy.html":"spy","fruit.html":"fruit"};if(!OWN[pg])return;var tries=0;
+function presenceOther(){var pg=here(),OWN={"worms.html":"worms","race.html":"race","blocks.html":"blocks","hockey.html":"hockey","spy.html":"spy","fruit.html":"fruit","kel.html":"kel"};if(!OWN[pg])return;var tries=0;
   (function go(){try{if(!window.firebase||!firebase.apps||!firebase.apps.length||!firebase.database){if(++tries<40)setTimeout(go,700);return}
     firebase.auth().onAuthStateChanged(function(u){if(!u)return;var db=firebase.database(),ref=db.ref("presence/"+u.uid);
       db.ref(".info/connected").on("value",function(c){if(!c.val())return;
