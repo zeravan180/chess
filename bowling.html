@@ -162,7 +162,22 @@ details summary{cursor:pointer;font-weight:800}
   </section>
  </div>
 </main>
-<div id="loading"><div class="big">AG BOWLING</div><div id="loadTxt">... یاری بار دبیت</div></div>
+<div id="loading"><div class="big">AG BOWLING</div><div id="loadTxt">... یاری بار دبیت</div>
+  <div id="loadErr" style="font:12px/1.5 monospace;opacity:.75;max-width:90%;direction:ltr;text-align:center;word-break:break-word"></div>
+  <div id="loadBtns" hidden style="display:flex;gap:10px;margin-top:6px"><button type="button" onclick="location.reload()" style="font:800 16px system-ui;padding:10px 20px;border-radius:24px;border:0;color:#fff;background:linear-gradient(90deg,var(--a),var(--b))">🔄 دیسان</button>
+  <a href="./" style="font:800 16px system-ui;padding:10px 20px;border-radius:24px;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.35)">↩ AG</a></div>
+  <small style="opacity:.35;direction:ltr">v3</small></div>
+<script>
+// while the game loads, any error is written on the loading screen (so a photo of it tells what went wrong)
+window.__bwStep = 'page';
+window.__bwFail = function (m) { var l = document.getElementById('loading'), e = document.getElementById('loadErr');
+  if (!l || l.hidden || !e) return; if (e.textContent.length > 200) return; e.textContent = (e.textContent ? e.textContent + ' · ' : '') + (String(m) + ' [' + window.__bwStep + ']').slice(0, 200); document.getElementById('loadBtns').hidden = false; };
+addEventListener('error', function (e) { __bwFail((e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+addEventListener('unhandledrejection', function (e) { __bwFail('promise: ' + (e.reason && e.reason.message || e.reason)); });
+setTimeout(function () { var l = document.getElementById('loading'); if (!l || l.hidden) return;
+  document.getElementById('loadTxt').textContent = 'یاری بار نەبوو. ئینتەرنێتا خۆ ببینە و دیسان هەوڵ بدە.'; document.getElementById('loadBtns').hidden = false;
+  var e = document.getElementById('loadErr'); if (!e.textContent) e.textContent = ((navigator.userAgent.match(/Chrome\/[\d.]+/) || ['?'])[0]) + ' · ' + window.__bwStep; }, 30000);
+</script>
 
 <script type="module">
 // three.js comes from the first CDN that answers (some networks block one of them)
@@ -170,8 +185,19 @@ const THREE_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/0.172.0/thr
   'https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.min.js',
   'https://unpkg.com/three@0.172.0/build/three.module.min.js'];
 let THREE = null;
-for (const u of THREE_URLS) { try { THREE = await import(u); break; } catch (e) {} }
-if (!THREE) { document.getElementById('loadTxt').textContent = 'یاری بار نەبوو. ئینتەرنێتا خۆ ببینە و پەیجێ ڕیفرێش بکە.'; throw new Error('three.js did not load'); }
+// each CDN gets 10 seconds; a slow one must not keep the game waiting for ever
+const withTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+const fails = [];
+for (let i = 0; i < THREE_URLS.length && !THREE; i++) {
+  const host = THREE_URLS[i].split('/')[2];
+  window.__bwStep = 'three ' + host; document.getElementById('loadTxt').textContent = '... یاری بار دبیت (' + (i + 1) + '/' + THREE_URLS.length + ')';
+  try { THREE = await withTime(import(THREE_URLS[i]), 10000); } catch (e) { fails.push(host + ': ' + (e && e.message || e)); }
+}
+if (!THREE) { document.getElementById('loadTxt').textContent = 'یاری بار نەبوو. ئینتەرنێتا خۆ ببینە و دیسان هەوڵ بدە.'; window.__bwFail(fails.join(' | ')); throw new Error('three.js did not load'); }
+window.__bwStep = 'three ok';
+// a phone without 3D (WebGL) cannot show this game
+{ const tc = document.createElement('canvas'); if (!(tc.getContext('webgl2') || tc.getContext('webgl'))) {
+  document.getElementById('loadTxt').textContent = 'ئەڤ مۆبایلە 3D (WebGL) پشتگیری ناکەت، ڤێجا ئەڤ یاریە ل سەر ڤێ مۆبایلێ کار ناکەت.'; window.__bwFail('no WebGL'); throw new Error('no webgl'); } }
 
 // weak phones get a lighter picture: fewer pixels, softer shadows, simpler pins, no pins on the side lanes
 const LOW = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 3;
@@ -195,6 +221,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ================= RENDERER ================= */
+window.__bwStep = 'renderer';
 const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
 let PIXR = Math.min(devicePixelRatio || 1, LOW ? 1 : 1.5);
 renderer.setPixelRatio(PIXR);
@@ -1261,15 +1288,13 @@ function netLeave() {
 }
 
 /* ================= START ================= */
+window.__bwStep = 'start';
 applySkin(MYBALL);
 applyTheme(themeIdx); drawSound();
 pins.forEach(resetPin); resetBall(); renderPinInd(); renderBoard();
 $('loading').hidden = true;
 fbBoot(); drawOnline(); drawMyBall();
 frame();
-</script>
-<script>
-setTimeout(() => { const l = document.getElementById('loading'); if (l && !l.hidden) document.getElementById('loadTxt').textContent = 'پێدڤی ب ئینتەرنێتێ یە بۆ بارکرنا یاریێ (three.js) — پەیجێ ڕیفرێش بکە'; }, 9000);
 </script>
 </body>
 </html>
