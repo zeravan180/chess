@@ -110,12 +110,6 @@ details summary{cursor:pointer;font-weight:800}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-}}
-</script>
 </head>
 <body>
 <div id="hud">
@@ -171,11 +165,16 @@ details summary{cursor:pointer;font-weight:800}
 <div id="loading"><div class="big">AG BOWLING</div><div id="loadTxt">... یاری بار دبیت</div></div>
 
 <script type="module">
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+// three.js comes from the first CDN that answers (some networks block one of them)
+const THREE_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/0.172.0/three.module.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.min.js',
+  'https://unpkg.com/three@0.172.0/build/three.module.min.js'];
+let THREE = null;
+for (const u of THREE_URLS) { try { THREE = await import(u); break; } catch (e) {} }
+if (!THREE) { document.getElementById('loadTxt').textContent = 'یاری بار نەبوو. ئینتەرنێتا خۆ ببینە و پەیجێ ڕیفرێش بکە.'; throw new Error('three.js did not load'); }
+
+// weak phones get a lighter picture: fewer pixels, softer shadows, simpler pins, no pins on the side lanes
+const LOW = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 3;
 
 /* ================= CONSTANTS ================= */
 const LANE_HW = 0.533, GUT_R = 0.12, WALL_X = LANE_HW + 2 * GUT_R;
@@ -196,8 +195,9 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ================= RENDERER ================= */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
+let PIXR = Math.min(devicePixelRatio || 1, LOW ? 1 : 1.5);
+renderer.setPixelRatio(PIXR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -210,18 +210,13 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 90);
 const pmrem = new THREE.PMREMGenerator(renderer);
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.5, 0.8);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
 
 function onResize() {
   const w = innerWidth, h = innerHeight;
   camera.aspect = w / h;
   camera.fov = w / h < 1 ? 66 : 52;
   camera.updateProjectionMatrix();
-  renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
+  renderer.setSize(w, h);
 }
 addEventListener('resize', onResize); onResize();
 
@@ -277,9 +272,9 @@ function makePinGeo() {
   const prof = [[0.0001, 0], [0.026, 0], [0.038, 0.012], [0.051, 0.05], [0.0595, 0.095], [0.0605, 0.12], [0.056, 0.16], [0.044, 0.205],
     [0.031, 0.24], [0.0235, 0.262], [0.0245, 0.28], [0.0295, 0.31], [0.032, 0.335], [0.029, 0.36], [0.017, 0.376], [0.0001, 0.381]];
   const curve = new THREE.SplineCurve(prof.map(p => new THREE.Vector2(p[0], p[1])));
-  const pts = curve.getSpacedPoints(110);
+  const pts = curve.getSpacedPoints(LOW ? 40 : 80);
   pts[0].set(0.0001, 0); pts[pts.length - 1].set(0.0001, PIN_H);
-  const geo = new THREE.LatheGeometry(pts, 32);
+  const geo = new THREE.LatheGeometry(pts, LOW ? 14 : 22);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
@@ -322,7 +317,7 @@ const neighborPins = [];
 function buildLane(ox, main) {
   const lane = new THREE.Mesh(laneGeo, laneMat); lane.position.x = ox; lane.receiveShadow = true; scene.add(lane);
   for (const s of [-1, 1]) { const gm = new THREE.Mesh(gutGeo, gutterMat); gm.position.x = ox + s * (LANE_HW + GUT_R); gm.receiveShadow = true; scene.add(gm); }
-  if (!main) for (const [x, z] of PIN_SPOTS) { const p = new THREE.Mesh(pinGeo, pinMat); p.position.set(ox + x, 0, z); p.castShadow = true; scene.add(p); neighborPins.push(p); }
+  if (!main && !LOW) for (const [x, z] of PIN_SPOTS) { const p = new THREE.Mesh(pinGeo, pinMat); p.position.set(ox + x, 0, z); p.castShadow = true; scene.add(p); neighborPins.push(p); }
 }
 for (let k = -2; k <= 2; k++) buildLane(k * LANE_SP, k === 0);
 
@@ -374,12 +369,12 @@ for (const [x, w] of [[-3.6, 2.6], [0, 3.2], [3.6, 2.6]]) {
 scene.add(new THREE.HemisphereLight(0xffffff, 0x221a2a, 0.55));
 const sun = new THREE.DirectionalLight(0xfff4e8, 1.6);
 sun.position.set(1.2, 10, -5); sun.target.position.set(0, 0, -10); scene.add(sun, sun.target);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 13, bottom: -13, near: 1, far: 30 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 const deckSpot = new THREE.SpotLight(0xffffff, 45, 9, 0.65, 0.6, 2);
 deckSpot.position.set(0, 2.9, -16.4); deckSpot.target.position.set(0, 0, -18.4); scene.add(deckSpot, deckSpot.target);
-deckSpot.castShadow = true; deckSpot.shadow.mapSize.set(1024, 1024); deckSpot.shadow.bias = -0.0005;
+deckSpot.castShadow = !LOW; deckSpot.shadow.mapSize.set(1024, 1024); deckSpot.shadow.bias = -0.0005;
 const colorLights = [];
 for (const [x, z] of [[-1.5, -4], [1.5, -9], [-1.5, -14], [1.5, 0.5]]) { const l = new THREE.PointLight(0xffffff, 4, 7, 2); l.position.set(x, 0.9, z); scene.add(l); colorLights.push(l); }
 
@@ -1022,7 +1017,22 @@ function frame() {
 
   const pulse = 1 + Math.sin(time * 2.2) * 0.12;
   colorLights.forEach((l, i) => l.intensity = 4 * (i % 2 ? pulse : 2 - pulse));
-  composer.render();
+  renderer.render(scene, camera);
+  watchSpeed(dt);
+}
+// if the phone still can't keep up, make the picture lighter step by step (it never gets heavier again)
+let fpsT = 0, fpsN = 0, fpsStage = 0;
+function watchSpeed(dt) {
+  if (state === 'menu' || fpsStage >= 3) return;
+  fpsT += dt; fpsN++;
+  if (fpsT < 2.5) return;
+  const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
+  if (fps > 42) return;
+  fpsStage++;
+  if (fpsStage === 1) { PIXR = Math.min(PIXR, 1); renderer.setPixelRatio(PIXR); }
+  else if (fpsStage === 2) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  else { PIXR = 0.75; renderer.setPixelRatio(PIXR); }
+  onResize();
 }
 let lastIndKey = '';
 function renderPinIndLazy() { const key = pins.map(p => pinDown(p) ? 0 : 1).join(''); if (key !== lastIndKey) { lastIndKey = key; renderPinInd(); } }
