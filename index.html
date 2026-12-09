@@ -1614,7 +1614,7 @@ function setPresence(){
 const inGame=p=>!!p.state&&p.state!=="lobby"&&p.state!=="majlis";
 const GAME_LBL={playing:"♟ یاری دکەت",domino:"🁫 دۆمینۆ",majlis:"🎙 مەجلیس",snakes:"🐍 مار و پەیژە",tawla:"🎲 تاولە",dama:"⚫ دامە",ludo:"🎯 لوودۆ",
   zar:"🎲 زار",kon:"🕳 کون",xo:"❌ XO",dots:"▦ خانە",kustirk:"🤼 کوستیرک",pool:"🎱 بلیاردۆ",quiz:"❓ پرسیار",fruit:"🍉 فێقی",
-  worms:"🐛 AG مار",race:"🏎 پێشبڕکێ",blocks:"🧱 جیهانا بلۆکان",hockey:"🏒 هۆکی",spy:"🕵 سیخوڕ",kel:"🪨 کێل و بێلانێ"};
+  worms:"🐛 AG مار",race:"🏎 پێشبڕکێ",blocks:"🧱 جیهانا بلۆکان",hockey:"🏒 هۆکی",spy:"🕵 سیخوڕ",kel:"🪨 کێل و بێلانێ",bowl:"🎳 بۆلینگ"};
 function renderStats(){
   const cutoff=Date.now()-30*60*1000,list=Object.values(peers);
   $("stGames").textContent=activeGames.filter(g=>(g.updatedAt||g.createdAt||0)>cutoff).length;
@@ -2251,7 +2251,7 @@ async function loadAdmin(){
   if(!gl.children.length){const li=document.createElement("li");li.className="meta";li.textContent="نوکە چ یاری نینن.";gl.append(li)}
 }
 let adPlays={};
-const PLAY_NAMES={kel:"🪨 کێل و بێلانێ",chess:"♟ شەترەنج",domino:"🁡 دۆمینۆ",tawla:"🎲 تاولە",dama:"⚫ داما",ludo:"🎯 لوودۆ",snakes:"🐍 مار و پەیژە",kon:"🃏 کۆنکان",zar:"🎲 زار",xo:"❌ XO",boxes:"🔲 خانە",pool:"🎱 بلیارد",quiz:"❓ Quiz",kustirk:"🤼 کوشتیرک",mar:"🐛 AG Mar",race:"🏎 ترومبێل",hockey:"🏒 هۆکی",fruit:"🍓 فێقی",spy:"🕵 جاسوس",blocks:"🧱 Block World"};
+const PLAY_NAMES={bowl:"🎳 AG Bowling",kel:"🪨 کێل و بێلانێ",chess:"♟ شەترەنج",domino:"🁡 دۆمینۆ",tawla:"🎲 تاولە",dama:"⚫ داما",ludo:"🎯 لوودۆ",snakes:"🐍 مار و پەیژە",kon:"🃏 کۆنکان",zar:"🎲 زار",xo:"❌ XO",boxes:"🔲 خانە",pool:"🎱 بلیارد",quiz:"❓ Quiz",kustirk:"🤼 کوشتیرک",mar:"🐛 AG Mar",race:"🏎 ترومبێل",hockey:"🏒 هۆکی",fruit:"🍓 فێقی",spy:"🕵 جاسوس",blocks:"🧱 Block World"};
 function renderAdminUsers(){
   const q=($("adSearch").value||"").trim().toLowerCase();const ul=$("adUserList");ul.textContent="";
   const bySort=($("adSort")&&$("adSort").value)==="plays";
