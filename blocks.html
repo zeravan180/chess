@@ -1292,12 +1292,13 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.b,
 /* ================= online: up to 10 players in one world =================
    blk/<code> = {host, seed, mode, diff, rnd, open, createdAt, p:{uid:{n,c,x,y,z,yw,t}}, e:{"x_y_z":block}}
    every phone builds the same world from the seed, then applies the changed blocks (e).
-   everyone sends where they are about 7 times a second. When the host leaves, the world closes. */
+   everyone sends where they are about 7 times a second. When the host leaves while others are still playing, the world stays
+   open for them; it is removed when the host leaves it empty. The time of day comes from createdAt, so it is the same for all. */
 const firebaseConfig={apiKey:"AIzaSyAy7OuYhyVPF2ek7EUY3Uh8e4NfEO08jZs",authDomain:"chess-zeravan.firebaseapp.com",
   databaseURL:"https://chess-zeravan-default-rtdb.europe-west1.firebasedatabase.app",projectId:"chess-zeravan",appId:"1:269435267387:web:b9a20392e4d3d0f6826f1e"};
 let fdb=null,fbUser=null,me=null,myNm='',OFF=0;
 const now=()=>Date.now()+OFF,MAXP=10;
-const NET={code:null,ref:null,host:false,rnd:false,keep:false,lock:false,others:{},sendT:0,hb:null,n:0,svT:0};
+const NET={t0:0,hostAway:false,code:null,ref:null,host:false,rnd:false,keep:false,lock:false,others:{},sendT:0,hb:null,n:0,svT:0};
 const maxP=()=>NET.keep?5:MAXP,roNet=()=>!!(NET.ref&&NET.keep&&NET.lock&&!NET.host);
 let MINE={};
 const myName=()=>(myNm||(fbUser&&fbUser.displayName)||'یاریکەر').slice(0,20);
@@ -1349,7 +1350,7 @@ async function enterNet(code,d){
  newWorld(cur.seed,null,ed,(d.createdAt||0)<VIL_FROM?true:null);setProg(20);await wait(0);
  setProg(35);await wait(0);
  spawn=placeSpawn();[P.x,P.y,P.z]=spawn;P.yaw=Math.random()*6.28;P.pitch=-.15;P.hp=20;P.food=20;inv=new Array(36).fill(null);
- time=(.08+(now()-(d.createdAt||now()))/480000)%1;
+ NET.t0=d.createdAt||now();time=(.08+(now()-NET.t0)/480000)%1;
  if(cur.mode==='c')[GR,ST,PL,LO,GL,BR,SB,TB,WR].forEach((id,i)=>inv[i]={id,n:64});
  const sv=d.keep&&d.sv&&d.sv[me];if(sv){try{const a=JSON.parse(sv.i||'[]');inv=new Array(36).fill(null);a.forEach((q,i)=>{if(q&&DEF[q[0]])inv[i]={id:q[0],n:q[1]}})}catch(e){}
   if(typeof sv.x==='number'){P.x=sv.x;P.y=sv.y;P.z=sv.z}if(typeof sv.h==='number')P.hp=sv.h;if(typeof sv.f==='number')P.food=sv.f}
@@ -1360,7 +1361,7 @@ async function enterNet(code,d){
  if(NET.host&&NET.keep&&cur.mode!=='c')setTimeout(()=>toast('👑 جیهانا تە یە: دوو جاران ل بازدانێ بدە بۆ فڕینێ'),1500)}
 function netStart(code){NET.code=code;NET.others={};const r=NET.ref=fdb.ref('blk/'+code);document.body.classList.add('net');
  r.child('p/'+me).set({n:myName(),c:myCols(),x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yw:+P.yaw.toFixed(2),t:now()}).catch(()=>{});
- r.child('p/'+me).onDisconnect().remove();if(NET.host&&!NET.keep)r.onDisconnect().remove();document.body.classList.toggle('netown',NET.host&&NET.keep);
+ r.child('p/'+me).onDisconnect().remove();NET.hostAway=false;NET.solo=null;document.body.classList.toggle('netown',NET.host&&NET.keep);
  chatStart(r);
  r.child('kick/'+me).on('value',s=>{if(s.val()&&NET.code===code&&!NET.host){toast('🚫 خودانێ جیهانێ تو دەرئێخستی');toMenu()}});
  r.child('kick').on('value',s=>{NET.kick=s.val()||{};drawPlist()});
@@ -1372,8 +1373,11 @@ function netStart(code){NET.code=code;NET.others={};const r=NET.ref=fdb.ref('blk
      if(!o){o=NET.others[u]={x:q.x,y:q.y,z:q.z,yw:q.yw||0,wk:0,el:null};toast('👋 '+String(q.n||'').slice(0,20)+' هات');SFX('join')}
      o.tx=q.x;o.ty=q.y;o.tz=q.z;o.tyw=q.yw||0;o.n=String(q.n||'').slice(0,20);o.c=String(q.c||'0,0,0,0').split(',').map(Number);o.t=q.t||0}
    for(const u in NET.others)if(!seen[u]){const o=NET.others[u];if(o.el)o.el.remove();toast('👋 '+o.n+' چوو');delete NET.others[u]}
-   NET.n=n;netLabel();drawPlist()});
- r.child('host').on('value',s=>{if(!s.exists()&&NET.code===code){toast(NET.keep?'ئەڤ جیهانە هاتە ژێبرن':'خودانێ جیهانێ دەرکەفت، جیهان هاتە گرتن');toMenu()}});
+   NET.n=n;netLabel();drawPlist();
+   if(NET.host&&!NET.keep){const solo=n<=1;if(solo!==NET.solo){NET.solo=solo;
+     if(solo)r.onDisconnect().remove();else{r.onDisconnect().cancel();r.child('p/'+me).onDisconnect().remove()}}}
+   const hu=NET.hostUid;if(hu&&hu!==me&&!NET.keep){const away=!v[hu];if(away&&!NET.hostAway)toast('👑 خودانێ جیهانێ چوو، یاری بەردەوامە');NET.hostAway=away}});
+ r.child('host').on('value',s=>{NET.hostUid=s.val()||null;if(!s.exists()&&NET.code===code){toast(NET.keep?'ئەڤ جیهانە هاتە ژێبرن':'خودانێ جیهانێ دەرکەفت، جیهان هاتە گرتن');toMenu()}});
  clearInterval(NET.hb);if(NET.host&&NET.rnd)NET.hb=setInterval(()=>{if(NET.ref)NET.ref.child('open').set(NET.n<MAXP?now():0).catch(()=>{})},20000);
  netLabel()}
 function netLabel(){$('#netInfo').textContent=(NET.keep?'🏠 ':'🎟️ ')+(NET.code||'')+'  ·  👥 '+NET.n+'/'+maxP()+(roNet()?'  ·  🔒 تنێ دبینی':'');
@@ -1420,7 +1424,7 @@ $('#netInfo').addEventListener('click',async()=>{if(!NET.code)return;const t='و
   try{await navigator.clipboard.writeText(NET.code);toast('کۆد هاتە کۆپیکرن ✓')}catch(e){toast(NET.code)}});
 function netLeave(){const r=NET.ref;if(!r)return;if(!creative()){P.fly=false;document.body.classList.remove('fly')}netSave();NET.ref=null;
  try{chatStop(r);r.child('e').off();r.child('p').off();r.child('host').off();r.child('lock').off();r.child('kick').off();r.child('kick/'+me).off();$('#plist').classList.remove('on');r.child('p/'+me).onDisconnect().cancel();if(NET.host&&!NET.keep)r.onDisconnect().cancel()}catch(e){}
- (NET.host&&!NET.keep?r.remove():r.child('p/'+me).remove()).catch(()=>{});document.body.classList.remove('netown');NET.keep=false;NET.lock=false;
+ (NET.host&&!NET.keep&&NET.n<=1?r.remove():r.child('p/'+me).remove()).catch(()=>{});document.body.classList.remove('netown');NET.keep=false;NET.lock=false;
  clearInterval(NET.hb);for(const u in NET.others){const o=NET.others[u];if(o.el)o.el.remove()}NET.others={};NET.code=null;NET.n=0;document.body.classList.remove('net')}
 function netEdit(x,y,z){keepEdit(x,y,z);if(NET.ref&&cur&&cur.net)NET.ref.child('e/'+x+'_'+y+'_'+z).set(get(x,y,z)).catch(()=>{})}
 function netTick(dt){if(!NET.ref)return;NET.svT+=dt;if(NET.svT>20){NET.svT=0;netSave()}NET.sendT+=dt;if(NET.sendT<.15)return;NET.sendT=0;
@@ -1687,7 +1691,7 @@ function update(dt){
  step(dt/2);step(dt/2);
  updateMobs(dt);updateDrops(dt);
  P.swing=Math.max(0,P.swing-dt*3);
- time=(time+dt/480)%1;
+ time=NET.ref&&NET.t0?(.08+(now()-NET.t0)/480000)%1:(time+dt/480)%1; // online: the same time on every phone (from the server), even after a phone slept
  /* hunger */
  if(!creative()){const diff=cur.diff|0;
   if(diff===0){P.food=20;regenT+=dt;if(regenT>2){regenT=0;if(P.hp<20)P.hp++}}
