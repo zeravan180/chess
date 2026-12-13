@@ -899,7 +899,7 @@ function pauseMenu(){if(state==='menu'||ov.style.display==='flex')return;paused=
 // A violation (red light, speed camera, hitting a car, driving on the sidewalk) brings police: more violations = more stars = more police.
 // Hide from the police long enough and you escape (+ city coins). If they stop you, you are caught (- city coins).
 // City coins are only a score kept on this phone; they are not AG and not the wallet.
-const CT={n:8,SP:80,RW:7,LN:3.5,NT:11,built:false,G:{},T:0,stars:0,viol:0,esc:0,bust:0,msg:'',msgT:0,msgC:'#fff',cams:[],th0:null,siren:null,inX:false,walk:0,hitT:0,spT:0,lastHit:0};
+const CT={n:9,SP:120,RW:7,LN:3.5,NT:6,built:false,G:{},T:0,stars:0,viol:0,esc:0,bust:0,msg:'',msgT:0,msgC:'#fff',cams:[],th0:null,siren:null,inX:false,walk:0,hitT:0,spT:0,lastHit:0};
 CT.cash=(()=>{try{const v=parseInt(localStorage.getItem('rc.cityc'));return isNaN(v)?100:Math.max(0,v)}catch(e){return 100}})();
 function ctSave(){try{localStorage.setItem('rc.cityc',String(CT.cash))}catch(e){}}
 const CMAX=()=>(CT.n-1)*CT.SP,RR=d=>[-d[1],d[0]];
@@ -944,8 +944,8 @@ function ctBuild(){if(CT.built)return;CT.built=true;const {n,SP,RW,LN}=CT,MX=CMA
   for(let bi=-1;bi<n;bi++)for(let bj=-1;bj<n;bj++){const X0=bi*SP+RW,X1=(bi+1)*SP-RW,Z0=bj*SP+RW,Z1=(bj+1)*SP-RW,out=bi<0||bj<0||bi>=n-1||bj>=n-1;
     scene.push(boxW(X0,X1,0,0.16,Z0,Z1,4));const x0=X0+3,x1=X1-3,z0=Z0+3,z1=Z1-3;
     if(!out&&R()<0.16){scene.push(boxW(x0,x1,0.16,0.2,z0,z1,1));for(let k=0;k<9;k++){const tx=lerp(x0+3,x1-3,R()),tz=lerp(z0+3,z1-3,R()),h=5+R()*4;scene.push(cone(tx,tz,0.3,h*0.4,0.2,5,2),cone(tx,tz,1.8+R(),h*0.8,h*0.3,8,R()<.5?0:1))}continue;}
-    const g=1.2,mx=(x0+x1)/2,mz=(z0+z1)/2;
-    for(const [a0,a1] of[[x0,mx-g/2],[mx+g/2,x1]])for(const [c0,c1] of[[z0,mz-g/2],[mz+g/2,z1]]){
+    const g=1.2,K=3,lots=(u0,u1)=>{const L=[],w=(u1-u0-g*(K-1))/K;for(let k=0;k<K;k++)L.push([u0+k*(w+g),u0+k*(w+g)+w]);return L};
+    for(const [a0,a1] of lots(x0,x1))for(const [c0,c1] of lots(z0,z1)){
       const h=out?22+R()*40:8+R()*34,col=COLS[Math.floor(R()*COLS.length)],ins=R()*2;const bx0=a0+ins,bx1=a1-ins,bz0=c0+ins,bz1=c1-ins;
       scene.push(boxW(bx0,bx1,0.16,h,bz0,bz1,col));
       for(let y=2.6;y<h-1.8;y+=3.4)scene.push(boxW(bx0-0.06,bx1+0.06,y,y+1.5,bz0-0.06,bz1+0.06,14));
@@ -974,7 +974,7 @@ const TBODY=['bd_sedan','bd_sedan','bd_wagon','bd_coupe','bd_pickup','bd_suv','b
 function ctTraffic(far){const r=Math.random;const bl=botLook(r);bl.body=TBODY[Math.floor(r()*TBODY.length)];bl.glow='gl_none';
   const c=ctCar({name:'',sk:RCSK.look(bl),traffic:true,vmx:10+r()*4,vm:0.4});ctRespawn(c,far);return c}
 // put a traffic car on a random road, not too near me (and not too far, so I meet it)
-function ctRespawn(c,first){const {n}=CT,p=player;for(let k=0;k<40;k++){const i=Math.floor(Math.random()*n),j=Math.floor(Math.random()*n),D=[[0,1],[1,0],[0,-1],[-1,0]][Math.floor(Math.random()*4)];
+function ctRespawn(c,first){const {n}=CT,p=player;const [pi,pj]=p?ctNear(p.x,p.z):[0,0];for(let k=0;k<60;k++){const i=clamp(pi+Math.floor(Math.random()*5)-2,0,n-1),j=clamp(pj+Math.floor(Math.random()*5)-2,0,n-1),D=[[0,1],[1,0],[0,-1],[-1,0]][Math.floor(Math.random()*4)];
     if(!inGrid(i+D[0],j+D[1]))continue;ctPut(c,i,j,D,CT.RW+6+Math.random()*(CT.SP-2*CT.RW-24));
     const dd=p?hyp(c.x-p.x,c.z-p.z):999;if(dd<(first?45:90)||(!first&&dd>230))continue;
     if(cars.some(o=>o!==c&&!o.gone&&hyp(o.x-c.x,o.z-c.z)<12))continue;break}
@@ -1028,7 +1028,7 @@ function ctNear(x,z){return[clamp(Math.round(x/CT.SP),0,CT.n-1),clamp(Math.round
 function ctNext(cur,prev,p){let best=null,bd=1e9;for(const d of[[0,1],[1,0],[0,-1],[-1,0]]){const nb=[cur[0]+d[0],cur[1]+d[1]];if(!inGrid(...nb))continue;
     const v=hyp(nb[0]*CT.SP-p.x,nb[1]*CT.SP-p.z)+(prev&&nb[0]===prev[0]&&nb[1]===prev[1]?400:0);if(v<bd){bd=v;best=nb}}return best}
 function ctSpawnCop(){const p=player,{n,SP}=CT;let pick=null;
-  for(let k=0;k<60&&!pick;k++){const i=Math.floor(Math.random()*n),j=Math.floor(Math.random()*n),d=hyp(i*SP-p.x,j*SP-p.z);if(d>85&&d<175&&!cars.some(o=>!o.gone&&hyp(o.x-i*SP,o.z-j*SP)<10))pick=[i,j]}
+  for(let k=0;k<60&&!pick;k++){const i=Math.floor(Math.random()*n),j=Math.floor(Math.random()*n),d=hyp(i*SP-p.x,j*SP-p.z);if(d>90&&d<200&&!cars.some(o=>!o.gone&&hyp(o.x-i*SP,o.z-j*SP)<10))pick=[i,j]}
   if(!pick)return null;
   const body=Math.random()<.5?'bd_suv':'bd_sedan',c=ctCar({name:'🚓',cop:true,sk:RCSK.look({body,paint:'pt_white',light:'li_white',rim:Object.keys(RCSK.rims)[0],wing:'wg_none',glow:'gl_none',stripe:'st_none',engine:'en_i4'}),acc:1.25,vm:(24+3*CT.stars)/VMAX});
   c.x=pick[0]*SP;c.z=pick[1]*SP;c.h=Math.atan2(p.x-c.x,p.z-c.z);c.tn=null;c.pn=null;c.stk=0;c.rev=0;return c}
