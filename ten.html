@@ -260,7 +260,8 @@ async function netCreate(pub) {
 async function takeSeat(c, onlyPublic) {
   let ok = false;
   try { const r = await fdb.ref('dgames/' + c).transaction(cur => {
-      if (!cur || cur.mode !== 'ten') return;
+      if (!cur) return cur;                 // Firebase first asks with an empty guess; answer null so it fetches the real room and asks again
+      if (cur.mode !== 'ten') return;
       const s = cur.seats || {};
       if (s[0] && s[0].uid === me) return;
       if (s[1] && s[1].uid === me) return cur;
