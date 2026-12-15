@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl" translate="no" class="notranslate">
+<head>
+<meta charset="UTF-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>١٠ چرکە · AG Classic Games</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffd21f">
+<style>
+/* Stop at 10 seconds: press start, then press stop when you think 10.00 seconds have passed.
+   Stop at exactly 10.00 and you win 100 coins (once a day; the database rules check the day). */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; min-height: 100%; background: #ffd21f; color: #1a1712;
+  font-family: "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, system-ui, sans-serif; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+.wrap { max-width: 520px; margin: 0 auto; padding: 14px 18px 30px; padding-top: max(14px, env(safe-area-inset-top));
+  min-height: 100vh; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: center; gap: 10px; }
+.top a { color: #1a1712; text-decoration: none; font-weight: 800; background: rgba(0,0,0,.08); padding: 8px 14px; border-radius: 999px; }
+.top .sp { flex: 1; }
+.coins { font-weight: 900; background: #1a1712; color: #ffd21f; padding: 8px 14px; border-radius: 999px; direction: ltr; }
+h1 { margin: 10px 0 0; text-align: center; font-size: clamp(26px, 8vw, 40px); line-height: 1.3; }
+.sub { text-align: center; margin: 0; font-weight: 700; opacity: .8; }
+.clock { background: #1a1712; color: #fff3c4; border-radius: 34px; padding: 22px 10px 16px; text-align: center; position: relative; }
+.digits { direction: ltr; white-space: nowrap; font-size: clamp(40px, 14.5vw, 92px); font-weight: 900; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif; line-height: 1; }
+.digits.hide { color: transparent; text-shadow: 0 0 22px rgba(255,243,196,.55); }
+.lbl { direction: ltr; display: flex; justify-content: space-around; margin-top: 10px; font-size: 16px; opacity: .9; }
+.lbl span { direction: rtl; }
+.msg { text-align: center; font-size: 21px; font-weight: 800; min-height: 64px; display: flex; align-items: center; justify-content: center; line-height: 1.5; }
+.msg.win { color: #0f7a2e; font-size: 26px; }
+.go { border: 0; width: 100%; border-radius: 40px; background: #d81f2e; color: #fff; font: inherit; font-weight: 900;
+  font-size: clamp(34px, 11vw, 52px); padding: 34px 10px; box-shadow: 0 10px 0 #8c111c; cursor: pointer; touch-action: manipulation; }
+.go:active { transform: translateY(6px); box-shadow: 0 4px 0 #8c111c; }
+.go.stop { background: #1a1712; box-shadow: 0 10px 0 #000; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row .sp { flex: 1; }
+.chip { border: 3px solid #1a1712; background: transparent; color: #1a1712; font: inherit; font-weight: 800; font-size: 17px;
+  padding: 8px 18px; border-radius: 999px; cursor: pointer; }
+.chip.on { background: #1a1712; color: #ffd21f; }
+.best { font-weight: 800; font-size: 18px; }
+.best b { direction: ltr; display: inline-block; }
+.card { background: rgba(255,255,255,.45); border-radius: 22px; padding: 12px 16px; font-size: 15px; line-height: 1.7; }
+.card b { font-weight: 900; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modes button, .btn { border: 0; border-radius: 20px; padding: 14px 8px; font: inherit; font-weight: 900; font-size: 17px; cursor: pointer;
+  background: #1a1712; color: #ffd21f; box-shadow: 0 5px 0 #000; }
+.modes button.on { background: #d81f2e; color: #fff; box-shadow: 0 5px 0 #8c111c; }
+.btn.light { background: #fff6cf; color: #1a1712; box-shadow: 0 5px 0 #c9a600; }
+.panel { background: rgba(255,255,255,.5); border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.panel p { margin: 0; font-weight: 700; }
+.panel .rowi { display: flex; gap: 8px; }
+.panel input { flex: 1; min-width: 0; border: 3px solid #1a1712; border-radius: 16px; padding: 10px; font: inherit; font-size: 22px; font-weight: 900;
+  text-align: center; direction: ltr; text-transform: uppercase; letter-spacing: 3px; background: #fff; }
+.dcode { font-size: 42px; font-weight: 900; letter-spacing: 6px; direction: ltr; }
+.vs { display: flex; align-items: center; gap: 8px; background: #1a1712; color: #fff3c4; border-radius: 22px; padding: 10px 12px; }
+.vs .pl { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.vs img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 3px solid #ffd21f; }
+.vs .nm { font-weight: 800; font-size: 15px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs .sc { font-size: 26px; font-weight: 900; color: #ffd21f; direction: ltr; }
+.vs .rs { font-size: 14px; direction: ltr; opacity: .9; min-height: 20px; }
+.vs .mid { font-weight: 900; font-size: 15px; text-align: center; opacity: .85; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1a1712; color: #fff; padding: 10px 18px;
+  border-radius: 14px; font-weight: 700; z-index: 9; max-width: 90vw; text-align: center; }
+.confetti { position: fixed; top: -20px; font-size: 26px; pointer-events: none; animation: fall 2.4s linear forwards; z-index: 8; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+</style>
+</head>
+<body>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="games.js"></script>
+<div class="wrap">
+  <div class="top"><a href="./">↩ AG</a><span class="sp"></span><span class="coins" id="coins">🪙 —</span></div>
+  <div class="modes" id="modes">
+    <button type="button" data-m="solo" class="on">👤 ب تنێ</button>
+    <button type="button" data-m="cpu">🤖 دژی ڕۆبۆتی</button>
+    <button type="button" data-m="net">🌍 ئۆنلاین</button>
+    <button type="button" data-m="room">🔑 ژوورا تایبەت</button>
+  </div>
+  <div class="panel" id="panel" hidden></div>
+  <div class="vs" id="vs" hidden>
+    <div class="pl"><img id="aImg" alt=""><span class="nm" id="aNm">تو</span><span class="sc" id="aSc">0</span><span class="rs" id="aRs"></span></div>
+    <div class="mid" id="mid">گەڕا ١<br>٣ گەڕ</div>
+    <div class="pl"><img id="bImg" alt=""><span class="nm" id="bNm">🤖</span><span class="sc" id="bSc">0</span><span class="rs" id="bRs"></span></div>
+  </div>
+  <h1 id="h1">ل ١٠ چرکەیان ڕاوەستینە</h1>
+  <p class="sub" id="sub">ئەگەر تو ب دورستی ل <b dir="ltr">10.00</b> ڕاوەستینی، <b>١٠٠ 🪙</b> وەردگری</p>
+  <div class="clock">
+    <div class="digits" id="dg">00&thinsp;:&thinsp;00.00</div>
+    <div class="lbl"><span>خولەک</span><span>چرکە</span><span>سەدیا چرکێ</span></div>
+  </div>
+  <div class="msg" id="msg">دوگمێ لێ بدە دا دەست پێ بکەت</div>
+  <button class="go" id="go" type="button">دەست پێ بکە</button>
+  <div class="row">
+    <span class="best">باشترین: <b id="best">— —</b></span><span class="sp"></span>
+    <button class="chip" id="hard" type="button">🙈 ب ڤەشارتی</button>
+    <button class="chip" id="reset" type="button">ژ نوی</button>
+  </div>
+  <div class="card" id="info">
+    • <b>دەست پێ بکە</b> لێ بدە، پاشان دەمێ تو هزر دکەی ١٠ چرکە بوون <b>ڕاوەستینە</b> لێ بدە.<br>
+    • ب دورستی <b dir="ltr">10.00</b> = <b>+١٠٠ 🪙</b>. ڕۆژانە جارەکێ، و دڤێت تو ب هەژمارا خۆ چووبیە ژوور.<br>
+    • <b>🙈 ب ڤەشارتی</b>: پشتی ٣ چرکەیان ژمارە ڤەدشێرن. زەحمەتترە!<br>
+    • <b>🤖 / 🌍 / 🔑</b>: هەر کەسێ نێزیکتر ژ <b dir="ltr">10.00</b> ڕاوەستینیت، گەڕێ دبەت. ئێکەم کەس ب ٢ گەڕان سەردکەڤیت.
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const firebaseConfig = { apiKey: "AIzaSyAy7OuYhyVPF2ek7EUY3Uh8e4NfEO08jZs", authDomain: "chess-zeravan.firebaseapp.com",
+  databaseURL: "https://chess-zeravan-default-rtdb.europe-west1.firebasedatabase.app", projectId: "chess-zeravan", appId: "1:269435267387:web:b9a20392e4d3d0f6826f1e" };
+const REWARD = 100;
+let fdb = null, me = null, OFF = 0, COINS = null, T10 = null, busy = false;
+let run = false, t0 = 0, raf = 0, hard = false, playedOnce = false;
+try { hard = localStorage.getItem('ten.hard') === '1'; } catch (e) {}
+
+// ---------- the clock ----------
+const fmt = ms => { const cs = Math.floor(ms / 10), m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60, c = cs % 100;
+  const p = n => String(n).padStart(2, '0'); return p(m) + '\u2009:\u2009' + p(s) + '.' + p(c); };
+const short = cs => (cs / 100).toFixed(2);
+function tick() { const ms = performance.now() - t0; const dg = $('dg'); dg.textContent = fmt(ms);
+  dg.classList.toggle('hide', hard && ms > 3000); raf = requestAnimationFrame(tick); }
+function start() { if (!canStart()) return; run = true; t0 = performance.now(); $('go').textContent = 'ڕاوەستینە'; $('go').classList.add('stop');
+  $('msg').className = 'msg'; $('msg').textContent = hard ? '🙈 ژمارە دێ ڤەشێرن… د سەرێ خۆ دا بژمێرە' : '⏱ … ١٠ چرکە بژمێرە';
+  beep(660, .07); cancelAnimationFrame(raf); tick(); }
+function stop() { const ms = performance.now() - t0; run = false; cancelAnimationFrame(raf);
+  const cs = Math.floor(ms / 10); $('dg').textContent = fmt(cs * 10); $('dg').classList.remove('hide');
+  $('go').textContent = 'دووبارە'; $('go').classList.remove('stop');
+  const d = cs - 1000, m = $('msg');
+  saveBest(cs);
+  if (MODE !== 'solo') { if (d === 0) { confetti(); claim(true); } myResult(cs); return; }
+  if (!playedOnce) { playedOnce = true; try { if (window.AG_played) AG_played('ten'); } catch (e) {} }
+  if (d === 0) { m.className = 'msg win'; m.textContent = '🎉 ب دورستی 10.00! تو سەرکەفتی!'; confetti(); beep(880, .12); setTimeout(() => beep(1320, .25), 140);
+    try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {} claim(); return; }
+  m.className = 'msg';
+  const ad = Math.abs(d), side = d > 0 ? 'زێدە' : 'کێم';
+  m.textContent = (ad <= 3 ? '😱 گەلەک نێزیک! ' : ad <= 10 ? '👏 نێزیک! ' : ad <= 50 ? '🙂 ' : '😅 ') + short(ad) + ' چرکە ' + side;
+  beep(ad <= 10 ? 520 : 300, .15); }
+$('go').addEventListener('pointerdown', e => { e.preventDefault(); run ? stop() : start(); });
+$('go').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); run ? stop() : start(); } });
+$('reset').onclick = () => { if (run) return; $('dg').textContent = fmt(0); $('msg').className = 'msg'; $('msg').textContent = 'دوگمێ لێ بدە دا دەست پێ بکەت'; $('go').textContent = 'دەست پێ بکە'; };
+function setHard() { $('hard').classList.toggle('on', hard); }
+$('hard').onclick = () => { if (run) return; hard = !hard; try { localStorage.setItem('ten.hard', hard ? '1' : '0'); } catch (e) {} setHard(); };
+setHard();
+
+// best = the closest stop to 10.00 on this phone
+function saveBest(cs) { let b = null; try { b = JSON.parse(localStorage.getItem('ten.best')); } catch (e) {}
+  if (b === null || Math.abs(cs - 1000) < Math.abs(b - 1000)) { b = cs; try { localStorage.setItem('ten.best', JSON.stringify(cs)); } catch (e) {} }
+  showBest(b); }
+function showBest(b) { $('best').textContent = b === null || b === undefined ? '— —' : short(b); }
+try { showBest(JSON.parse(localStorage.getItem('ten.best'))); } catch (e) {}
+
+
+// ================= matches: against the robot, online, private room =================
+// Best of 3: in every round each player stops their own clock once; the one nearer to 10.00 takes the round. First to 2 wins.
+let MODE = 'solo', user = null, prof = {};
+const MATCH = { r: 1, a: 0, b: 0, mine: {}, theirs: {}, over: false, wait: false, tmr: 0, id: 0 };
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const now = () => Date.now() + OFF;
+const myName = () => prof.name || (user && user.displayName) || 'تو';
+const myPhoto = () => { const p = prof.photo || (user && user.photoURL) || ''; return p.length < 60000 ? p : ''; };
+const KN = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+function setFace(img, photo, name) {
+  img.src = photo || ('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#3a3220"/><text x="20" y="27" font-size="18" font-weight="700" fill="#ffd21f" text-anchor="middle" font-family="sans-serif">' +
+    (Array.from(name || '?')[0] || '?').replace(/[<&>"]/g, '') + '</text></svg>')); }
+function canStart() {
+  if (MODE === 'solo') return true;
+  if (MATCH.over || MATCH.mine[MATCH.r] != null) return false;
+  if (MODE === 'net' || MODE === 'room') { const d = NET.d; return !!(d && d.status === 'playing' && d.seats && d.seats[1] && NET.mt === (d.mt || 1)); }
+  return true; }
+function setMode(m) {
+  if (run) return;
+  if ((MODE === 'net' || MODE === 'room') && m !== MODE) netLeave();
+  MODE = m; document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  resetMatch();
+  if (m === 'cpu') { const r = ['🤖 ڕۆبۆت', '']; showVs(myName(), myPhoto(), r[0], ''); }
+  if (m === 'net' || m === 'room') showVs(myName(), myPhoto(), '…', '');
+  if (m === 'net' && fdb && me && !NET.code) netRandom();
+  drawPanel(); }
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+function resetMatch() { clearTimeout(MATCH.tmr); Object.assign(MATCH, { r: 1, a: 0, b: 0, mine: {}, theirs: {}, over: false, wait: false });
+  $('vs').hidden = MODE === 'solo'; $('h1').hidden = MODE !== 'solo'; $('hard').hidden = false;
+  $('dg').textContent = fmt(0); $('go').textContent = 'دەست پێ بکە'; $('go').classList.remove('stop');
+  $('msg').className = 'msg'; $('msg').textContent = MODE === 'solo' ? 'دوگمێ لێ بدە دا دەست پێ بکەت' : MODE === 'cpu' ? 'گەڕا ١: دوگمێ لێ بدە' : '';
+  drawVs(); }
+function showVs(an, ap, bn, bp) { $('aNm').textContent = an; setFace($('aImg'), ap, an); $('bNm').textContent = bn; setFace($('bImg'), bp, bn); }
+function drawVs() { $('aSc').textContent = MATCH.a; $('bSc').textContent = MATCH.b;
+  const r = MATCH.r, m = MATCH.mine[r], t = MATCH.theirs[r], both = m != null && t != null;
+  $('aRs').textContent = m != null ? short(m) : ''; $('bRs').textContent = both ? short(t) : (t != null ? '✓' : '');
+  $('mid').innerHTML = MATCH.over ? 'دویماهی' : 'گەڕا ' + KN(r) + '<br>ئێکەم ب ٢'; }
+// my clock stopped in a match
+function myResult(cs) {
+  const r = MATCH.r; MATCH.mine[r] = cs; drawVs(); $('go').textContent = '⏳';
+  $('msg').className = 'msg'; $('msg').textContent = 'تە ل ' + short(cs) + ' ڕاوەستاند · چاڤەڕێی ' + $('bNm').textContent + ' بە…';
+  if (MODE === 'cpu') { // the robot: usually a little before or after 10.00
+    const g = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return u - 3; };
+    MATCH.tmr = setTimeout(() => { MATCH.theirs[r] = Math.max(850, Math.round(1000 + g() * 16)); roundCheck(); }, 700 + Math.random() * 1500); }
+  else if (NET.ref) { NET.ref.child('res/' + NET.mt + '_' + r + '/' + NET.seat).set(cs).catch(() => {}); NET.ref.child('updatedAt').set(now()).catch(() => {}); roundCheck(); armIdle(); } }
+function roundCheck() {
+  const r = MATCH.r, m = MATCH.mine[r], t = MATCH.theirs[r]; drawVs();
+  if (m == null || t == null || MATCH.over) return;
+  clearTimeout(MATCH.idle);
+  const dm = Math.abs(m - 1000), dt = Math.abs(t - 1000), who = $('bNm').textContent, msg = $('msg');
+  msg.className = 'msg';
+  if (dm < dt) { MATCH.a++; msg.textContent = '✅ تە ئەڤ گەڕە بر! ' + short(m) + ' دژی ' + short(t); beep(760, .15); }
+  else if (dt < dm) { MATCH.b++; msg.textContent = '❌ ' + who + ' ئەڤ گەڕە بر: ' + short(t) + ' دژی ' + short(m); beep(300, .2); }
+  else msg.textContent = '🤝 وەکهەڤ: ' + short(m);
+  if (MATCH.a >= 2 || MATCH.b >= 2) { finish(MATCH.a >= 2, ''); return; }
+  MATCH.r++; drawVs(); $('go').textContent = 'گەڕا ' + KN(MATCH.r) + ' ▶'; }
+function finish(iWon, why) {
+  MATCH.over = true; clearTimeout(MATCH.idle); drawVs();
+  const m = $('msg'); m.className = 'msg' + (iWon ? ' win' : '');
+  m.textContent = (iWon ? '🏆 تو سەرکەفتی! ' : '😔 ' + $('bNm').textContent + ' سەرکەفت. ') + (why || KN(MATCH.a) + ' - ' + KN(MATCH.b));
+  if (iWon) { confetti(); beep(880, .12); setTimeout(() => beep(1320, .25), 140); }
+  try { if (window.AG_played) AG_played('ten'); } catch (e) {}
+  $('go').textContent = MODE === 'cpu' ? 'یاریەکا نوی' : '🔁 دووبارە';
+  if (NET.ref && NET.d && NET.d.status !== 'over' && NET.seat === 0) NET.ref.child('status').set('over').catch(() => {});
+  drawPanel(); }
+// the go button: start / stop, or a new match after the end
+$('go').addEventListener('pointerdown', e => { if (MODE === 'solo' || run || !MATCH.over) return; e.stopImmediatePropagation(); e.preventDefault();
+  if (MODE === 'cpu') { resetMatch(); return; } netRematch(); }, true);
+
+// ---------- online: dgames/<code> with mode "ten" ----------
+// { code, game:'ten', mode:'ten', size:2, public, status:'waiting'|'playing'|'over', host, createdAt, updatedAt, mt,
+//   seats:{0:{uid,name,photo,left?},1:{...}}, res:{'<mt>_<round>':{0:cs,1:cs}} }
+const NET = { code: null, ref: null, d: null, seat: -1, mt: 0, busy: false, fresh: 0, searching: false };
+const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
+const seatMe = () => ({ uid: me, name: myName().slice(0, 30), photo: myPhoto() });
+const mySeat = d => { const s = (d && d.seats) || {}; return s[0] && s[0].uid === me ? 0 : s[1] && s[1].uid === me ? 1 : -1; };
+function drawPanel() {
+  const p = $('panel'); p.textContent = '';
+  if (MODE === 'solo' || MODE === 'cpu') { p.hidden = true; return; }
+  p.hidden = false;
+  if (!fdb || !me) { p.append(el('p', '', 'بۆ یاریا ئۆنلاین، ل لاپەڕێ سەرەکی ب هەژمارا خۆ بچە ژوور.')); return; }
+  const d = NET.d, leave = () => { const b = el('button', 'btn light', '🚪 دەرکەفتن'); b.type = 'button'; b.onclick = () => { netLeave(); resetMatch(); drawPanel(); }; return b; };
+  if (!NET.code || !d) {
+    if (MODE === 'net') { const b = el('button', 'btn', '🔍 یاریکەرەکێ بگەڕێ'); b.type = 'button'; b.onclick = netRandom; p.append(b); return; }
+    p.append(el('p', '', '🔑 ژوورەکێ چێکە و کۆدی بۆ هەڤالێ خۆ بهنێرە، یان کۆدێ وی بنڤیسە.'));
+    const mk = el('button', 'btn', '➕ ژوورەکێ چێکە'); mk.type = 'button'; mk.onclick = () => netCreate(false);
+    const r = el('div', 'rowi'), inp = el('input'); inp.maxLength = 6; inp.placeholder = 'ABCDE'; inp.autocomplete = 'off';
+    const j = el('button', 'btn', 'چوونا ژوورێ'); j.type = 'button';
+    j.onclick = () => { const v = (inp.value || '').trim().toUpperCase(); if (v.length >= 4) netJoin(v); };
+    r.append(inp, j); p.append(mk, r); return; }
+  const s = d.seats || {};
+  if (!s[1]) {
+    if (d.public) { p.append(el('div', 'dcode', '🔍'), el('p', '', 'ل یاریکەرەکی دگەڕێین…'));
+      if (now() - (d.createdAt || now()) > 20000) { const b = el('button', 'btn', '🤖 هەتا هنگێ دژی ڕۆبۆتی یاری بکە'); b.type = 'button'; b.onclick = () => setMode('cpu'); p.append(b); } }
+    else { p.append(el('div', 'dcode', NET.code)); const sh = el('button', 'btn', '📤 کۆدی بۆ هەڤالێ خۆ بهنێرە'); sh.type = 'button'; sh.onclick = netShare;
+      p.append(sh, el('p', '', '⏳ چاڤەڕێی هەڤالێ خۆ بە…')); }
+  }
+  p.append(leave()); }
+async function netCreate(pub) {
+  if (!fdb || !me || NET.busy) return; NET.busy = true;
+  try { const c = newCode(), t = now();
+    await fdb.ref('dgames/' + c).set({ code: c, game: 'ten', mode: 'ten', size: 2, public: !!pub, status: 'waiting', host: me, createdAt: t, updatedAt: t, mt: 1, seats: { 0: seatMe() } });
+    netOpen(c); } catch (e) { toast('✖ ژوور چێنەبوو'); }
+  NET.busy = false; }
+async function takeSeat(c, onlyPublic) {
+  let ok = false;
+  try { const r = await fdb.ref('dgames/' + c).transaction(cur => {
+      if (!cur || cur.mode !== 'ten') return;
+      const s = cur.seats || {};
+      if (s[0] && s[0].uid === me) return;
+      if (s[1] && s[1].uid === me) return cur;
+      if (cur.status !== 'waiting' || s[1] || !s[0] || (onlyPublic && !cur.public)) return;
+      s[1] = seatMe(); cur.seats = s; cur.status = 'playing'; cur.updatedAt = now(); return cur; });
+    ok = r.committed && r.snapshot.exists() && mySeat(r.snapshot.val()) === 1; } catch (e) {}
+  return ok; }
+async function netJoin(c) {
+  if (!fdb || !me || NET.busy) return; NET.busy = true;
+  try { const s = await fdb.ref('dgames/' + c).once('value');
+    if (!s.exists()) { toast('ئەڤ ژوورە نینە'); NET.busy = false; return; }
+    const v = s.val();
+    if (v.mode !== 'ten') { NET.busy = false; if (typeof route === 'function' && route(v.mode, c)) return; toast('ئەڤ کۆدە یێ یاریەکا دی یە'); return; }
+    if (mySeat(v) >= 0) { netOpen(c); NET.busy = false; return; }
+    if (await takeSeat(c, false)) netOpen(c); else toast(v.status === 'waiting' ? '✖' : 'ژوور تژی یە');
+  } catch (e) { toast('✖'); }
+  NET.busy = false; }
+async function netRandom() {
+  if (!fdb || !me || NET.busy || NET.code) return; NET.busy = true;
+  try { const s = await fdb.ref('dgames').orderByChild('status').equalTo('waiting').limitToLast(80).once('value');
+    const list = Object.values(s.val() || {}).filter(g => g && g.mode === 'ten' && g.public && g.seats && g.seats[0] && !g.seats[1] &&
+      g.seats[0].uid !== me && now() - (g.updatedAt || 0) < 30000).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    for (const g of list) if (await takeSeat(g.code, true)) { NET.busy = false; netOpen(g.code); return; }
+  } catch (e) {}
+  NET.busy = false; await netCreate(true); }
+function netShare() {
+  const x = 'وەرە دگەل من یاری بکە: ١٠ چرکە ⏱ کۆد: ' + NET.code, url = location.origin + location.pathname + '?c=' + NET.code;
+  if (navigator.share) navigator.share({ title: '١٠ چرکە', text: x, url }).catch(() => {});
+  else { try { navigator.clipboard.writeText(x + '\n' + url); } catch (e) {} toast('کۆد هاتە کۆپیکرن'); } }
+function netOpen(c) {
+  if (NET.ref) NET.ref.off();
+  Object.assign(NET, { code: c, ref: fdb.ref('dgames/' + c), d: null, seat: -1, mt: 0 });
+  let armed = false;
+  NET.ref.on('value', snap => {
+    const d = snap.val(); NET.d = d;
+    if (!d) { const was = NET.mt && !MATCH.over; netClear(); if (was) finish(true, 'یاریکەرێ دی دەرکەفت'); drawPanel(); return; }
+    const ms = mySeat(d); if (ms < 0) { netClear(); drawPanel(); return; }
+    NET.seat = ms;
+    if (!armed) { armed = true; if (d.status === 'waiting' && ms === 0) NET.ref.onDisconnect().remove(); NET.ref.child('seats/' + ms + '/left').onDisconnect().set(true); }
+    clearInterval(NET.fresh);
+    if (d.status === 'waiting' && ms === 0) NET.fresh = setInterval(() => { if (NET.ref) NET.ref.child('updatedAt').set(now()).catch(() => {}); drawPanel(); }, 5000);
+    const s = d.seats || {}, opp = s[1 - ms];
+    if (d.status !== 'waiting' && s[1] && (d.mt || 1) !== NET.mt) {            // a new match (the first one or a rematch)
+      NET.ref.onDisconnect().cancel(); NET.ref.child('seats/' + ms + '/left').onDisconnect().set(true);
+      NET.mt = d.mt || 1; resetMatch(); showVs(myName(), myPhoto(), (opp && opp.name) || '…', opp && opp.photo);
+      $('msg').textContent = 'گەڕا ١: دوگمێ لێ بدە'; beep(660, .1); }
+    if (NET.mt && opp && opp.left && !MATCH.over) { finish(true, 'یاریکەرێ دی دەرکەفت'); }
+    // the other player's results for this match
+    if (NET.mt) { const res = d.res || {}; let ch = false;
+      for (let r = 1; r <= 9; r++) { const x = res[NET.mt + '_' + r]; if (x && x[1 - ms] != null && MATCH.theirs[r] == null) { MATCH.theirs[r] = +x[1 - ms]; ch = true; } }
+      if (ch) roundCheck(); }
+    drawPanel();
+  }, () => { netClear(); drawPanel(); }); }
+// I stopped and the other player has not: after 60 seconds they lose
+function armIdle() { clearTimeout(MATCH.idle); const r = MATCH.r;
+  MATCH.idle = setTimeout(() => { if (!MATCH.over && MATCH.r === r && MATCH.theirs[r] == null) finish(true, 'یاریکەرێ دی یاری نەکر'); }, 60000); }
+function netRematch() { const d = NET.d; if (!NET.ref || !d) { resetMatch(); return; }
+  const s = d.seats || {}; if (!s[1] || (s[0] && s[0].left) || (s[1] && s[1].left)) { toast('یاریکەرێ دی نەمایە'); return; }
+  NET.ref.update({ mt: (d.mt || 1) + 1, status: 'playing', res: null, updatedAt: now() }).catch(() => {}); }
+function netLeave() { if (!NET.ref) return; const d = NET.d, ms = NET.seat;
+  try { if (d && d.status === 'waiting' && ms === 0) NET.ref.remove(); else if (ms >= 0) NET.ref.child('seats/' + ms + '/left').set(true); NET.ref.onDisconnect().cancel(); } catch (e) {}
+  netClear(); }
+function netClear() { clearInterval(NET.fresh); if (NET.ref) NET.ref.off(); Object.assign(NET, { code: null, ref: null, d: null, seat: -1, mt: 0 }); }
+addEventListener('pagehide', () => { if (NET.ref && NET.seat >= 0) { try { NET.ref.child('seats/' + NET.seat + '/left').set(true); } catch (e) {} } });
+resetMatch();
+
+// ---------- sounds ----------
+let AC = null;
+function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.12, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d);
+  o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d + .02); } catch (e) {} }
+function confetti() { const E = ['🪙', '🎉', '⭐', '✨']; for (let i = 0; i < 26; i++) { const s = document.createElement('div'); s.className = 'confetti';
+  s.textContent = E[i % E.length]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * .6 + 's'; document.body.append(s); setTimeout(() => s.remove(), 3400); } }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200); }
+
+// ---------- coins (Firebase) ----------
+// the day in Iraq time, the same way the daily reward counts days; the rules allow +100 only once for each day
+const today = () => Math.floor((Date.now() + OFF + 10800000) / 86400000);
+function showCoins() { $('coins').textContent = '🪙 ' + (COINS === null ? '—' : Number(COINS).toLocaleString('en')); }
+async function claim(quiet) {
+  if (!fdb || !me) { if (!quiet) $('msg').textContent += ' · بۆ وەرگرتنا ١٠٠ 🪙 ل لاپەڕێ سەرەکی بچە ژوور'; return; }
+  if (busy) return; busy = true;
+  try {
+    const v = (await fdb.ref('coins/' + me).once('value')).val() || {}, t = today();
+    if (typeof v.c !== 'number') { toast('هەژمارا کۆینێن تە هێشتا نینە. ئێک جار لاپەڕێ سەرەکی ڤەکە.'); busy = false; return; }
+    if (v.t10 === t) { if (quiet) { toast('🎉 10.00! خەلاتا ئەڤرۆ پێشتر هاتیە وەرگرتن'); busy = false; return; } $('msg').textContent = '🎉 10.00! بەلێ تە ئەڤرۆ خەلاتا خۆ وەرگرتیە. سوبەهی وەرە 🙂'; busy = false; return; }
+    await fdb.ref().update({ ['coins/' + me + '/c']: v.c + REWARD, ['coins/' + me + '/t10']: t });
+    if (!quiet) $('msg').textContent = '🎉 10.00!  +' + REWARD + ' 🪙'; toast('🎉 10.00!  +' + REWARD + ' 🪙');
+  } catch (e) { toast('کۆین نەهاتنە وەرگرتن. دووبارە بکە.'); }
+  busy = false; }
+(function init() {
+  if (typeof firebase === 'undefined') return;
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fdb = firebase.database();
+    fdb.ref('.info/serverTimeOffset').on('value', s => { OFF = Number(s.val()) || 0; });
+    firebase.auth().onAuthStateChanged(u => {
+      me = u ? u.uid : null; user = u;
+      if (!me) { COINS = null; showCoins(); drawPanel(); return; }
+      fdb.ref('profiles/' + me + '/public').on('value', s => { prof = s.val() || {}; }, () => {});
+      const c = new URLSearchParams(location.search).get('c');
+      if (c && !NET.code) { setMode('room'); netJoin(c.toUpperCase()); }
+      drawPanel();
+      fdb.ref('coins/' + me + '/c').on('value', s => { COINS = s.val(); showCoins(); }, () => {});
+    });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
